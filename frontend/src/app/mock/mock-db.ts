@@ -1,8 +1,11 @@
 ﻿import {
   ApplicationDetailDto,
+  ApplicationStatus,
   ApplicationSummaryDto,
+  EmployerApplicationDto,
   EmployerOfferDto,
   EmployerProfileDto,
+  EvaluationRequest,
   EmployerProfileRequest,
   OfferRequest,
   RubricCriterionPreviewDto,
@@ -55,6 +58,23 @@ interface MockState {
   /** Oferty pracodawcy (null = jeszcze nie zasiane danymi przykładowymi) i szczegółowe treści zadań. */
   employerOffers: OfferDto[] | null;
   taskDetails: Record<string, string>;
+  /** Zgłoszenia studentów do ofert pracodawcy (null = jeszcze nie zasiane danymi przykładowymi). */
+  employerApplications: MockEmployerApplication[] | null;
+}
+
+/** Zgłoszenie studenta widziane przez pracodawcę (dane przykładowe + efekt oceniania w mocku). */
+interface MockEmployerApplication {
+  applicationId: string;
+  student: { firstName: string; lastName: string; email: string };
+  offerId: string;
+  taskId: string;
+  status: ApplicationStatus;
+  appliedAt: string;
+  startedAt: string | null;
+  endsAt: string | null;
+  submission: SubmissionDto | null;
+  evaluation: EvaluationDto | null;
+  invitedToNextStage: boolean;
 }
 
 const KEY = 'mock.db';
@@ -68,6 +88,7 @@ const emptyState = (): MockState => ({
   employer: null,
   employerOffers: null,
   taskDetails: {},
+  employerApplications: null,
 });
 
 /**
@@ -233,8 +254,13 @@ export function putEmployer(body: Partial<EmployerProfileRequest> | null): MockR
 export function getEmployerOffers(status: string | null, page = 1, pageSize = 20): MockResult {
   const state = load();
   if (!state.employer) return fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
+  const apps = employerApps(state);
   const filtered = ownOffers(state).filter((o) => !status || o.status === status)
-    .map(toEmployerOffer)
+    .map((o) => ({
+      ...toEmployerOffer(o),
+      // Liczba zgłoszeń do oceny wynika z aktualnych aplikacji (maleje po wystawieniu oceny).
+      toReviewCount: apps.filter((a) => a.offerId === o.offerId && a.status === 'SubmittedForReview').length,
+    }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const items: EmployerOfferDto[] = filtered.slice((page - 1) * pageSize, page * pageSize);
   return ok({ items, page, pageSize, totalCount: filtered.length });
@@ -485,6 +511,304 @@ export function publishOffer(offerId: string, approved = true): MockResult {
   return ok(offer);
 }
 
+// ---- Zgłoszenia studentów i ocenianie (pracodawca) ----
+
+const seedId = (prefix: string, n: number) => `${prefix}0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const levelId = (criterionId: string, levelNumber: number) => `${criterionId}:L${levelNumber}`;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Wzór z API_CONTRACT.md (sekcja 9): wynik = suma( waga * poziom / 3 ), zaokrąglony do 2 miejsc. */
+function buildEvaluation(
+  task: TaskPreviewDto,
+  picks: { criterionId: string; levelNumber: 0 | 1 | 2 | 3; comment: string | null }[],
+  feedback: string | null,
+  ids: { evaluationId: string; submissionId: string; evaluatedAt: string },
+): EvaluationDto {
+  const criteria = [...task.rubricPreview]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((c) => {
+      const pick = picks.find((p) => p.criterionId === c.criterionId)!;
+      return {
+        criterionId: c.criterionId,
+        name: c.name,
+        weight: c.weight,
+        levelNumber: pick.levelNumber,
+        levelDescription: c.levels.find((l) => l.levelNumber === pick.levelNumber)!.description,
+        contribution: round2((c.weight * pick.levelNumber) / 3),
+        comment: pick.comment,
+      };
+    });
+  const percentageResult = round2(criteria.reduce((sum, c) => sum + (c.weight * c.levelNumber) / 3, 0));
+  return {
+    ...ids,
+    percentageResult,
+    isPassed: percentageResult >= task.passThreshold,
+    passThreshold: task.passThreshold,
+    feedback,
+    criteria,
+  };
+}
+
+/** Przykładowe zgłoszenia do trzech pierwszych ofert pracodawcy (zgodne z liczbą „Do oceny" 3 / 0 / 1). */
+function seedEmployerApplications(offers: OfferDto[]): MockEmployerApplication[] {
+  const [analyst, dotnet, java] = offers;
+  const students = [
+    { firstName: 'Anna', lastName: 'Kowalska', email: 'anna.kowalska@student.example.pl' },
+    { firstName: 'Jan', lastName: 'Nowak', email: 'jan.nowak@student.example.pl' },
+    { firstName: 'Maria', lastName: 'Wiśniewska', email: 'maria.wisniewska@student.example.pl' },
+    { firstName: 'Piotr', lastName: 'Zieliński', email: 'piotr.zielinski@student.example.pl' },
+    { firstName: 'Katarzyna', lastName: 'Lewandowska', email: 'katarzyna.lewandowska@student.example.pl' },
+    { firstName: 'Tomasz', lastName: 'Wójcik', email: 'tomasz.wojcik@student.example.pl' },
+    { firstName: 'Ewa', lastName: 'Kamińska', email: 'ewa.kaminska@student.example.pl' },
+    { firstName: 'Michał', lastName: 'Dąbrowski', email: 'michal.dabrowski@student.example.pl' },
+  ];
+  const att = (n: number, fileName: string, contentType: string, size: number) => ({
+    attachmentId: seedId('f', n),
+    fileName,
+    contentType,
+    fileSizeBytes: size,
+  });
+  const make = (
+    n: number,
+    offer: OfferDto,
+    status: ApplicationStatus,
+    appliedAt: string,
+    startedAt: string | null,
+    sub?: { submittedAt: string; late?: boolean; description?: string; link?: string; files?: ReturnType<typeof att>[] },
+    result?: { levels: (0 | 1 | 2 | 3)[]; feedback: string | null },
+  ): MockEmployerApplication => {
+    const task = offer.taskPreview!;
+    const applicationId = seedId('a', n);
+    const endsAt = startedAt ? new Date(Date.parse(startedAt) + task.timeLimitMinutes * 60_000).toISOString() : null;
+    const submission: SubmissionDto | null = sub
+      ? {
+          submissionId: seedId('b', n),
+          applicationId,
+          description: sub.description ?? null,
+          link: sub.link ?? null,
+          submittedAt: sub.submittedAt,
+          isLate: !!sub.late,
+          status,
+          attachments: sub.files ?? [],
+        }
+      : null;
+    const evaluation =
+      submission && result
+        ? buildEvaluation(
+            task,
+            [...task.rubricPreview]
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .map((c, i) => ({
+                criterionId: c.criterionId,
+                levelNumber: result.levels[i],
+                comment: i === 0 ? 'Komentarz rekrutera do tego kryterium (mock).' : null,
+              })),
+            result.feedback,
+            { evaluationId: seedId('e', n), submissionId: submission.submissionId, evaluatedAt: '2026-12-10T16:00:00.000Z' },
+          )
+        : null;
+    return {
+      applicationId,
+      student: students[n - 1],
+      offerId: offer.offerId,
+      taskId: task.taskId,
+      status,
+      appliedAt,
+      startedAt,
+      endsAt,
+      submission,
+      evaluation,
+      invitedToNextStage: false,
+    };
+  };
+
+  return [
+    make(1, analyst, 'SubmittedForReview', '2026-12-10T08:00:00.000Z', '2026-12-10T08:10:00.000Z', {
+      submittedAt: '2026-12-10T09:40:00.000Z',
+      description: 'Zebrałam dane z trzech arkuszy i przygotowałam podsumowanie sprzedaży w podziale na regiony. Najważniejsze wnioski są w raporcie.',
+      link: 'https://example.com/analiza-sprzedazy',
+      files: [att(1, 'analiza.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 204800), att(2, 'raport.pdf', 'application/pdf', 1_258_291)],
+    }),
+    make(2, analyst, 'SubmittedForReview', '2026-12-10T09:00:00.000Z', '2026-12-10T09:05:00.000Z', {
+      submittedAt: '2026-12-10T11:30:00.000Z',
+      late: true,
+      description: 'Przepraszam za spóźnienie, problem z plikiem źródłowym.',
+      files: [att(3, 'analiza_sprzedazy.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 153600)],
+    }),
+    make(3, analyst, 'SubmittedForReview', '2026-12-10T10:00:00.000Z', '2026-12-10T10:02:00.000Z', {
+      submittedAt: '2026-12-10T11:15:00.000Z',
+      link: 'https://example.com/moj-dashboard',
+    }),
+    make(4, analyst, 'ProcessFinished', '2026-12-09T08:00:00.000Z', '2026-12-09T08:05:00.000Z', {
+      submittedAt: '2026-12-09T09:30:00.000Z',
+      description: 'Analiza w załączonym arkuszu.',
+      files: [att(4, 'analiza_piotr.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 307200)],
+    }, { levels: [3, 3, 2, 2], feedback: 'Bardzo dobra, uporządkowana analiza. Warto dopracować obsługę brakujących danych.' }),
+    make(5, analyst, 'InProgress', '2026-12-11T07:30:00.000Z', '2026-12-11T07:35:00.000Z'),
+    make(6, dotnet, 'ProcessFinished', '2026-12-08T10:00:00.000Z', '2026-12-08T10:05:00.000Z', {
+      submittedAt: '2026-12-08T11:40:00.000Z',
+      description: 'Znalazłem część błędów w kontrolerze.',
+      files: [att(5, 'uwagi.pdf', 'application/pdf', 98304)],
+    }, { levels: [1, 1, 1, 0], feedback: null }),
+    make(7, dotnet, 'NotStarted', '2026-12-11T09:00:00.000Z', null),
+    make(8, java, 'SubmittedForReview', '2026-12-09T12:00:00.000Z', '2026-12-09T12:05:00.000Z', {
+      submittedAt: '2026-12-09T14:50:00.000Z',
+      description: 'Refaktoryzacja serwisu zgodnie z zasadami SOLID, szczegóły w repozytorium.',
+      link: 'https://github.com/example/refaktoryzacja',
+      files: [att(6, 'refaktoryzacja.zip', 'application/zip', 2_621_440)],
+    }),
+  ];
+}
+
+function employerApps(state: MockState): MockEmployerApplication[] {
+  state.employerApplications ??= seedEmployerApplications(ownOffers(state));
+  return state.employerApplications;
+}
+
+/** GET /employers/me/applications: filtry `offerId` i `status`, paginacja, najnowsze zgłoszenia pierwsze. */
+export function getEmployerApplications(
+  offerId: string | null,
+  status: string | null,
+  page = 1,
+  pageSize = 20,
+): MockResult {
+  const state = load();
+  if (!state.employer) return fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
+  const offers = ownOffers(state);
+  const filtered = employerApps(state)
+    .filter((a) => (!offerId || a.offerId === offerId) && (!status || a.status === status))
+    .sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+  const items: EmployerApplicationDto[] = filtered.slice((page - 1) * pageSize, page * pageSize).map((a) => ({
+    applicationId: a.applicationId,
+    student: a.student,
+    offerId: a.offerId,
+    offerTitle: offers.find((o) => o.offerId === a.offerId)?.title ?? '',
+    taskTitle: offers.find((o) => o.offerId === a.offerId)?.taskPreview?.title ?? '',
+    status: a.status,
+    appliedAt: a.appliedAt,
+    startedAt: a.startedAt,
+    submittedAt: a.submission?.submittedAt ?? null,
+    isLate: a.submission ? a.submission.isLate : null,
+    submissionId: a.submission?.submissionId ?? null,
+    percentageResult: a.evaluation?.percentageResult ?? null,
+    invitedToNextStage: a.invitedToNextStage,
+  }));
+  return ok({ items, page, pageSize, totalCount: filtered.length });
+}
+
+/** GET /applications/{id} dla pracodawcy-właściciela (pełna treść zadania zawsze dostępna). */
+function getEmployerApplicationDetail(state: MockState, applicationId: string): MockResult {
+  const app = employerApps(state).find((a) => a.applicationId === applicationId);
+  const offer = app ? ownOffers(state).find((o) => o.offerId === app.offerId) : undefined;
+  if (!app || !offer?.taskPreview) return fail(404, 'NOT_FOUND', 'Aplikacja nie istnieje.');
+  const task = offer.taskPreview;
+  const detail: ApplicationDetailDto = {
+    applicationId: app.applicationId,
+    taskId: task.taskId,
+    taskTitle: task.title,
+    offerId: offer.offerId,
+    offerTitle: offer.title,
+    companyName: state.employer!.companyName,
+    status: app.status,
+    appliedAt: app.appliedAt,
+    startedAt: app.startedAt,
+    endsAt: app.endsAt,
+    submittedAt: app.submission?.submittedAt ?? null,
+    isLate: app.submission ? app.submission.isLate : null,
+    submissionId: app.submission?.submissionId ?? null,
+    invitedToNextStage: app.invitedToNextStage,
+    evaluation: app.evaluation
+      ? { percentageResult: app.evaluation.percentageResult, isPassed: app.evaluation.isPassed }
+      : null,
+    task: {
+      preliminaryDescription: task.preliminaryDescription,
+      timeLimitMinutes: task.timeLimitMinutes,
+      deadline: task.deadline,
+      responseFormat: task.responseFormat,
+      maxFileSizeBytes: task.maxFileSizeBytes,
+      maxFiles: task.maxFiles,
+      passThreshold: task.passThreshold,
+    },
+    detailedDescription: toOwnerTask(state, task).detailedDescription,
+  };
+  return ok(detail);
+}
+
+/** GET /tasks/{id}/rubric dla właściciela: poziomy z `criterionLevelId`. */
+export function getRubric(taskId: string): MockResult {
+  const state = load();
+  const found = state.employer ? findTask(state, taskId) : undefined;
+  if (!found) return fail(404, 'NOT_FOUND', 'Zadanie nie istnieje.');
+  const criteria = [...found.task.rubricPreview]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((c) => ({
+      ...c,
+      levels: c.levels.map((l) => ({ ...l, criterionLevelId: levelId(c.criterionId, l.levelNumber) })),
+    }));
+  return ok({ taskId, criteria });
+}
+
+/** GET /submissions/{id}/attachments/{attachmentId}: w mocku zwraca tylko metadane (treść buduje interceptor). */
+export function getAttachment(submissionId: string, attachmentId: string): MockResult {
+  const state = load();
+  const app = state.employer ? employerApps(state).find((a) => a.submission?.submissionId === submissionId) : undefined;
+  const file = app?.submission?.attachments.find((f) => f.attachmentId === attachmentId);
+  return file ? ok(file) : fail(404, 'NOT_FOUND', 'Plik nie istnieje.');
+}
+
+/** POST /submissions/{id}/evaluation: jedna ocena na zgłoszenie, wynik liczony wg wzoru z kontraktu. */
+export function evaluateSubmission(submissionId: string, body: Partial<EvaluationRequest> | null): MockResult {
+  const state = load();
+  if (!state.employer) return fail(403, 'FORBIDDEN', 'Brak profilu pracodawcy.');
+  const app = employerApps(state).find((a) => a.submission?.submissionId === submissionId);
+  const offer = app ? ownOffers(state).find((o) => o.offerId === app.offerId) : undefined;
+  if (!app || !offer?.taskPreview) return fail(404, 'NOT_FOUND', 'Zgłoszenie nie istnieje.');
+  if (app.evaluation) return fail(409, 'EVALUATION_ALREADY_EXISTS', 'To rozwiązanie zostało już ocenione.');
+  if (app.status !== 'SubmittedForReview') return fail(409, 'INVALID_APPLICATION_STATE', 'Zgłoszenie nie czeka na ocenę.');
+
+  const task = offer.taskPreview;
+  const entries = body?.criterionEvaluations;
+  const fail400 = (message: string) => fail(400, 'VALIDATION_ERROR', message, { criterionEvaluations: [message] });
+  if (!Array.isArray(entries) || entries.length !== task.rubricPreview.length) {
+    return fail400('Wybierz poziom dla każdego kryterium.');
+  }
+  const picks: { criterionId: string; levelNumber: 0 | 1 | 2 | 3; comment: string | null }[] = [];
+  for (const criterion of task.rubricPreview) {
+    const entry = entries.find((e) => e.criterionId === criterion.criterionId);
+    const level = criterion.levels.find((l) => entry?.criterionLevelId === levelId(criterion.criterionId, l.levelNumber));
+    if (!entry || !level) return fail400('Wybierz dokładnie jeden poprawny poziom dla każdego kryterium.');
+    if ((entry.comment ?? '').length > 200) return fail400('Komentarz do kryterium może mieć maksymalnie 200 znaków.');
+    picks.push({ criterionId: criterion.criterionId, levelNumber: level.levelNumber, comment: entry.comment?.trim() || null });
+  }
+  if ((body?.feedback ?? '').length > 2000) return fail400('Feedback może mieć maksymalnie 2000 znaków.');
+
+  app.evaluation = buildEvaluation(task, picks, body?.feedback?.trim() || null, {
+    evaluationId: uid(),
+    submissionId,
+    evaluatedAt: new Date().toISOString(),
+  });
+  app.status = 'ProcessFinished';
+  save(state);
+  return ok(app.evaluation, 201);
+}
+
+/** POST /applications/{id}/next-stage: decyzja pracodawcy (niezależna od wyniku), można ją zmieniać. */
+export function setNextStage(applicationId: string, body: { invited?: unknown } | null): MockResult {
+  const state = load();
+  if (!state.employer) return fail(403, 'FORBIDDEN', 'Brak profilu pracodawcy.');
+  const app = employerApps(state).find((a) => a.applicationId === applicationId);
+  if (!app) return fail(404, 'NOT_FOUND', 'Aplikacja nie istnieje.');
+  if (typeof body?.invited !== 'boolean') {
+    return fail(400, 'VALIDATION_ERROR', 'Pole invited jest wymagane.', { invited: ['Pole invited jest wymagane.'] });
+  }
+  if (app.status !== 'ProcessFinished') {
+    return fail(409, 'INVALID_APPLICATION_STATE', 'Zaprosić można dopiero po ocenieniu rozwiązania.');
+  }
+  app.invitedToNextStage = body.invited;
+  save(state);
+  return ok({ applicationId, invitedToNextStage: app.invitedToNextStage, updatedAt: new Date().toISOString() });
+}
+
 /** POST /tasks/{taskId}/applications */
 export function applyToTask(taskId: string): MockResult {
   const state = load();
@@ -658,13 +982,22 @@ export function submitSubmission(applicationId: string, form: FormData | null): 
 
 /** GET /applications/{id}/submission */
 export function getSubmission(applicationId: string): MockResult {
-  const submission = load().submissions[applicationId];
+  const state = load();
+  if (state.employer) {
+    const app = employerApps(state).find((a) => a.applicationId === applicationId);
+    return app?.submission ? ok(app.submission) : fail(404, 'NOT_FOUND', 'Zgłoszenie nie istnieje.');
+  }
+  const submission = state.submissions[applicationId];
   return submission ? ok(submission) : fail(404, 'NOT_FOUND', 'Zgłoszenie nie istnieje.');
 }
 
 /** GET /submissions/{id}/evaluation */
 export function getEvaluation(submissionId: string): MockResult {
   const state = load();
+  if (state.employer) {
+    const app = employerApps(state).find((a) => a.submission?.submissionId === submissionId);
+    return app?.evaluation ? ok(app.evaluation) : fail(404, 'NOT_FOUND', 'Ocena nie została jeszcze wystawiona.');
+  }
   settleEvaluations(state);
   const evaluation = state.evaluations[submissionId];
   return evaluation ? ok(evaluation) : fail(404, 'NOT_FOUND', 'Ocena nie jest jeszcze dostępna.');
@@ -673,6 +1006,7 @@ export function getEvaluation(submissionId: string): MockResult {
 /** GET /applications/{id}: treść zadania tylko po starcie (przed startem null). */
 export function getApplication(applicationId: string): MockResult {
   const state = load();
+  if (state.employer) return getEmployerApplicationDetail(state, applicationId);
   settleEvaluations(state);
   const application = state.applications.find((a) => a.applicationId === applicationId);
   if (!application) return fail(404, 'NOT_FOUND', 'Aplikacja nie istnieje.');

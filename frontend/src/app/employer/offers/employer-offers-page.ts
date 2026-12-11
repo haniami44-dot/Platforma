@@ -76,11 +76,20 @@ type StatusFilter = '' | OfferStatus;
               </p>
               <ul class="stats">
                 <li>Zgłoszenia: <strong>{{ o.applicationsCount }}{{ o.applicationLimit !== null ? '/' + o.applicationLimit : ' (bez limitu)' }}</strong></li>
-                <li [class.stats--attention]="o.toReviewCount > 0">Do oceny: <strong>{{ o.toReviewCount }}</strong></li>
+                <li [class.stats--attention]="o.toReviewCount > 0">Do oceny:
+                  @if (o.toReviewCount > 0) {
+                    <a class="stats__link" routerLink="/panel/zgloszenia" [queryParams]="{ offerId: o.offerId, status: 'SubmittedForReview' }"><strong>{{ o.toReviewCount }}</strong></a>
+                  } @else {
+                    <strong>0</strong>
+                  }
+                </li>
                 <li>Utworzono: {{ formatDate(o.createdAt) }}</li>
               </ul>
               <div class="actions">
                 <a class="btn" [routerLink]="['/panel/oferty', o.offerId]">Szczegóły</a>
+                @if (o.status !== 'Draft') {
+                  <a class="btn" routerLink="/panel/zgloszenia" [queryParams]="{ offerId: o.offerId }">Zgłoszenia</a>
+                }
                 @if (o.status === 'Draft') {
                   <a class="btn" [routerLink]="['/panel/oferty', o.offerId, 'edytuj']">Edytuj</a>
                 } @else {
@@ -114,6 +123,8 @@ type StatusFilter = '' | OfferStatus;
     .card__meta { margin: 0; color: var(--muted); font-size: 13px; }
     .stats { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
     .stats--attention { color: #1f4f9e; font-weight: 600; }
+    .stats li { position: relative; }
+    .stats__link { color: inherit; text-decoration: underline; }
     .actions { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
     .actions .btn { padding: 6px 16px; font-size: 13px; }
     .actions .btn[disabled] { opacity: 0.5; cursor: not-allowed; }

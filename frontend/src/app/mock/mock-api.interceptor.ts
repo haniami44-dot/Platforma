@@ -59,7 +59,7 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   // ---- Endpointy wymagające zalogowania (token Bearer) ----
   const protectedRoute =
     path === '/users/me' || path === '/students/me' || path === '/students/me/skills' ||
-    path === '/employers/me' || path === '/employers/me/offers' ||
+    path === '/employers/me' || path === '/employers/me/offers' || path === '/employers/me/applications' ||
     path === '/offers' || /^\/offers\/[^/]+\/(publish|task)$/.test(path) || /^\/tasks\/[^/]+(\/rubric)?$/.test(path) ||
     path === '/applications/me' ||
     path.startsWith('/applications/') || path.startsWith('/submissions/') ||
@@ -87,12 +87,20 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
       if (method === 'GET' && !rubric) return result(db.getTask(taskId));
       if (method === 'PUT' && !rubric) return result(db.updateTask(taskId, req.body as never));
       if (method === 'PUT' && rubric) return result(db.putRubric(taskId, req.body as never));
+      if (method === 'GET' && rubric) return result(db.getRubric(taskId));
     }
     // ?mock=unapproved: konto pracodawcy czeka na zatwierdzenie (isApproved: false).
     const approval = (r: db.MockResult): db.MockResult =>
       mode === 'unapproved' && r.status === 200 ? { ...r, body: { ...(r.body as object), isApproved: false } } : r;
     if (method === 'GET' && path === '/employers/me') return result(approval(db.getEmployer()));
     if (method === 'PUT' && path === '/employers/me') return result(approval(db.putEmployer(req.body as never)));
+    if (method === 'GET' && path === '/employers/me/applications') {
+      if (mode === 'empty') return respond(200, { items: [], page: 1, pageSize: 20, totalCount: 0 });
+      const q = req.params;
+      return result(
+        db.getEmployerApplications(q.get('offerId'), q.get('status'), Number(q.get('page')) || 1, Number(q.get('pageSize')) || 20),
+      );
+    }
     if (method === 'GET' && path === '/employers/me/offers') {
       if (mode === 'empty') return respond(200, { items: [], page: 1, pageSize: 20, totalCount: 0 });
       const q = req.params;
@@ -106,11 +114,21 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     if (method === 'GET' && applicationMatch) return result(db.getApplication(applicationMatch[1]));
     const startMatch = /^\/applications\/([^/]+)\/start$/.exec(path);
     if (method === 'POST' && startMatch) return result(db.startApplication(startMatch[1]));
+    const nextStageMatch = /^\/applications\/([^/]+)\/next-stage$/.exec(path);
+    if (method === 'POST' && nextStageMatch) return result(db.setNextStage(nextStageMatch[1], req.body as never));
     const submissionMatch = /^\/applications\/([^/]+)\/submission$/.exec(path);
     if (method === 'POST' && submissionMatch) return result(db.submitSubmission(submissionMatch[1], req.body as FormData));
     if (method === 'GET' && submissionMatch) return result(db.getSubmission(submissionMatch[1]));
     const evaluationMatch = /^\/submissions\/([^/]+)\/evaluation$/.exec(path);
     if (method === 'GET' && evaluationMatch) return result(db.getEvaluation(evaluationMatch[1]));
+    if (method === 'POST' && evaluationMatch) return result(db.evaluateSubmission(evaluationMatch[1], req.body as never));
+    const attachmentMatch = /^\/submissions\/([^/]+)\/attachments\/([^/]+)$/.exec(path);
+    if (method === 'GET' && attachmentMatch) {
+      const r = db.getAttachment(attachmentMatch[1], attachmentMatch[2]);
+      if (r.status !== 200) return result(r);
+      const file = r.body as { fileName: string; contentType: string };
+      return respond(200, new Blob([`Przykładowa zawartość pliku (mock): ${file.fileName}`], { type: file.contentType }));
+    }
     const applyMatch = /^\/tasks\/([^/]+)\/applications$/.exec(path);
     if (method === 'POST' && applyMatch) return result(db.applyToTask(applyMatch[1]));
   }

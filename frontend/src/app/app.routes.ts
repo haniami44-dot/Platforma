@@ -90,5 +90,17 @@ export const routes: Routes = [
     canActivate: [employerGuard({ requireProfile: true })],
     loadComponent: () => import('./employer/offer-details/employer-offer-page').then((m) => m.EmployerOfferPage),
   },
+  {
+    path: 'panel/zgloszenia',
+    title: 'Zgłoszenia studentów',
+    canActivate: [employerGuard({ requireProfile: true })],
+    loadComponent: () => import('./employer/applications/employer-applications-page').then((m) => m.EmployerApplicationsPage),
+  },
+  {
+    path: 'panel/zgloszenia/:applicationId',
+    title: 'Ocena zgłoszenia',
+    canActivate: [employerGuard({ requireProfile: true })],
+    loadComponent: () => import('./employer/applications/application-review-page').then((m) => m.ApplicationReviewPage),
+  },
   { path: '**', redirectTo: 'oferty' },
 ];

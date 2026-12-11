@@ -129,6 +129,63 @@ export interface RubricRequest {
   criteria: RubricCriterionRequest[];
 }
 
+// ---- Zgłoszenia studentów i ocenianie (pracodawca) ----
+/** Element GET /api/employers/me/applications. */
+export interface EmployerApplicationDto {
+  applicationId: string;
+  student: { firstName: string; lastName: string; email: string };
+  offerId: string;
+  offerTitle: string;
+  taskTitle: string;
+  status: ApplicationStatus;
+  appliedAt: string;
+  startedAt: string | null;
+  submittedAt: string | null;
+  isLate: boolean | null;
+  submissionId: string | null;
+  percentageResult: number | null;
+  invitedToNextStage: boolean;
+}
+
+export interface EmployerApplicationsQuery {
+  offerId?: string;
+  status?: ApplicationStatus;
+  page?: number;
+  pageSize?: number;
+}
+
+/** GET /api/tasks/{taskId}/rubric dla pracodawcy: poziomy z `criterionLevelId` (potrzebne do oceny). */
+export interface RubricLevelDto extends RubricLevelPreviewDto {
+  criterionLevelId: string;
+}
+
+export interface RubricCriterionDto {
+  criterionId: string;
+  name: string;
+  description: string;
+  weight: number;
+  sortOrder: number;
+  levels: RubricLevelDto[];
+}
+
+export interface RubricDto {
+  taskId: string;
+  criteria: RubricCriterionDto[];
+}
+
+/** POST /api/submissions/{submissionId}/evaluation. Wyniku nie wysyłamy - liczy go backend. */
+export interface EvaluationRequest {
+  criterionEvaluations: { criterionId: string; criterionLevelId: string; comment: string | null }[];
+  feedback: string | null;
+}
+
+/** POST /api/applications/{id}/next-stage (request: { invited }). */
+export interface NextStageResponse {
+  applicationId: string;
+  invitedToNextStage: boolean;
+  updatedAt: string;
+}
+
 // ---- Słowniki ----
 export interface CategoryDto {
   categoryId: string;

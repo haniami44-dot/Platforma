@@ -28,6 +28,7 @@ import { StateMessage } from '../../shared/state-message';
         </div>
       </section>
 
+      @if (!employerView()) {
       <section class="next" [class.next--yes]="invited()">
         @if (invited()) {
           <strong>Zaproszenie do kolejnego etapu.</strong> Pracodawca zaprosił Cię do dalszej rekrutacji.
@@ -35,6 +36,7 @@ import { StateMessage } from '../../shared/state-message';
           <strong>Informacja o dalszym procesie.</strong> Na ten moment pracodawca nie zaprosił Cię do kolejnego etapu.
         }
       </section>
+      }
 
       <h2>Ocena według kryteriów</h2>
       <div class="tablewrap">
@@ -90,6 +92,8 @@ export class EvaluationView {
 
   readonly submissionId = input.required<string>();
   readonly invited = input(false);
+  /** Widok pracodawcy: bez informacji o kolejnym etapie skierowanej do studenta. */
+  readonly employerView = input(false);
 
   protected readonly evaluation = rxResource({
     params: () => this.submissionId(),

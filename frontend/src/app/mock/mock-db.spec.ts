@@ -178,4 +178,145 @@ describe('mock-db (konto, profil, aplikacje)', () => {
   });
 });
 
+describe('mock-db (zgłoszenia i ocenianie po stronie pracodawcy)', () => {
+  type Item = {
+    applicationId: string;
+    status: string;
+    offerId: string;
+    submissionId: string | null;
+    percentageResult: number | null;
+    isLate: boolean | null;
+    student: { firstName: string };
+  };
+  type Level = { levelNumber: number; criterionLevelId: string };
+  type Rubric = { criteria: { criterionId: string; weight: number; levels: Level[] }[] };
+
+  const list = (offerId: string | null = null, status: string | null = null) =>
+    (db.getEmployerApplications(offerId, status).body as { items: Item[]; totalCount: number });
+  const toReview = () => list(null, 'SubmittedForReview').items;
+
+  /** Żądanie oceny: dla kryterium o indeksie i wybierany jest poziom levels[i]. */
+  const requestFor = (rubric: Rubric, levels: number[], feedback: string | null = null) => ({
+    criterionEvaluations: rubric.criteria.map((c, i) => ({
+      criterionId: c.criterionId,
+      criterionLevelId: c.levels.find((l) => l.levelNumber === levels[i])!.criterionLevelId,
+      comment: null,
+    })),
+    feedback,
+  });
+
+  const rubricOf = (applicationId: string) => {
+    const { taskId } = db.getApplication(applicationId).body as { taskId: string };
+    return db.getRubric(taskId).body as Rubric;
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    db.getMe();
+    db.putEmployer({ companyName: 'Firma', recruiterFirstName: 'Anna', recruiterLastName: 'Nowak' });
+  });
+
+  it('lista zgłoszeń: filtry oferty i statusu oraz zliczanie „do oceny"', () => {
+    expect(list().totalCount).toBe(8);
+    expect(toReview()).toHaveLength(4);
+    const offerId = list().items[0].offerId;
+    expect(list(offerId).items.every((i) => i.offerId === offerId)).toBe(true);
+    expect(list(null, 'ProcessFinished').items.every((i) => i.percentageResult !== null)).toBe(true);
+    expect(list(null, 'InProgress').items[0].submissionId).toBeNull();
+    expect(list().items.some((i) => i.isLate === true)).toBe(true);
+
+    const counts = (db.getEmployerOffers(null).body as { items: { toReviewCount: number }[] }).items.map((o) => o.toReviewCount);
+    expect([...counts].sort()).toEqual([0, 0, 0, 1, 3]);
+  });
+
+  it('student bez profilu pracodawcy nie widzi zgłoszeń', () => {
+    sessionStorage.clear();
+    db.getMe();
+    expect(db.getEmployerApplications(null, null).status).toBe(404);
+  });
+
+  it('ocena: wynik wg wzoru z kontraktu, status ProcessFinished, ocena tylko raz', () => {
+    const target = toReview()[0];
+    const rubric = rubricOf(target.applicationId);
+    expect(rubric.criteria.every((c) => c.levels.length === 4)).toBe(true);
+
+    const result = db.evaluateSubmission(target.submissionId!, requestFor(rubric, [2, 1, 3, 2], 'Dobra robota'));
+    expect(result.status).toBe(201);
+    // wagi 40/20/20/20: 40*2/3 + 20*1/3 + 20*3/3 + 20*2/3 = 66,67
+    expect(result.body).toMatchObject({ percentageResult: 66.67, isPassed: true, feedback: 'Dobra robota' });
+
+    expect(list(null, 'SubmittedForReview').totalCount).toBe(3);
+    expect(list().items.find((i) => i.applicationId === target.applicationId)).toMatchObject({
+      status: 'ProcessFinished',
+      percentageResult: 66.67,
+    });
+    expect((db.getEvaluation(target.submissionId!).body as { percentageResult: number }).percentageResult).toBe(66.67);
+
+    const again = db.evaluateSubmission(target.submissionId!, requestFor(rubric, [3, 3, 3, 3]));
+    expect(again.status).toBe(409);
+    expect(again.body).toMatchObject({ code: 'EVALUATION_ALREADY_EXISTS' });
+  });
+
+  it('ocena: walidacja poziomów, komentarzy i feedbacku', () => {
+    const target = toReview()[0];
+    const rubric = rubricOf(target.applicationId);
+    const valid = requestFor(rubric, [3, 3, 3, 3]);
+
+    expect(db.evaluateSubmission(target.submissionId!, { ...valid, criterionEvaluations: valid.criterionEvaluations.slice(1) }).status).toBe(400);
+    const wrongLevel = { ...valid, criterionEvaluations: valid.criterionEvaluations.map((e, i) => (i === 0 ? { ...e, criterionLevelId: 'zly-id' } : e)) };
+    expect(db.evaluateSubmission(target.submissionId!, wrongLevel).status).toBe(400);
+    const longComment = { ...valid, criterionEvaluations: valid.criterionEvaluations.map((e, i) => (i === 0 ? { ...e, comment: 'x'.repeat(201) } : e)) };
+    expect(db.evaluateSubmission(target.submissionId!, longComment).status).toBe(400);
+    expect(db.evaluateSubmission(target.submissionId!, { ...valid, feedback: 'x'.repeat(2001) }).status).toBe(400);
+    expect(db.evaluateSubmission('nie-ma', valid).status).toBe(404);
+    expect(toReview()).toHaveLength(4); // żadna nieprawidłowa próba niczego nie zapisała
+  });
+
+  it('ocena: nie można ocenić zgłoszenia, które nie zostało przesłane', () => {
+    const inProgress = list(null, 'InProgress').items[0];
+    expect(db.getSubmission(inProgress.applicationId).status).toBe(404);
+    expect(db.evaluateSubmission(inProgress.applicationId, {}).status).toBe(404);
+  });
+
+  it('zaproszenie: po ocenie, także przy niezaliczonym wyniku, z możliwością zmiany decyzji', () => {
+    const failed = list(null, 'ProcessFinished').items.find((i) => i.percentageResult! < 60)!;
+    expect(failed.percentageResult).toBeLessThan(60);
+
+    const invite = db.setNextStage(failed.applicationId, { invited: true });
+    expect(invite.status).toBe(200);
+    expect(invite.body).toMatchObject({ applicationId: failed.applicationId, invitedToNextStage: true });
+    expect(list().items.find((i) => i.applicationId === failed.applicationId)!.invitedToNextStage).toBe(true);
+    expect((db.getApplication(failed.applicationId).body as { invitedToNextStage: boolean }).invitedToNextStage).toBe(true);
+
+    expect(db.setNextStage(failed.applicationId, { invited: false }).body).toMatchObject({ invitedToNextStage: false });
+    expect(list().items.find((i) => i.applicationId === failed.applicationId)!.invitedToNextStage).toBe(false);
+  });
+
+  it('zaproszenie: błędy (brak oceny, zła treść, nieistniejąca aplikacja)', () => {
+    const pending = toReview()[0];
+    const unevaluated = db.setNextStage(pending.applicationId, { invited: true });
+    expect(unevaluated.status).toBe(409);
+    expect(unevaluated.body).toMatchObject({ code: 'INVALID_APPLICATION_STATE' });
+
+    const evaluated = list(null, 'ProcessFinished').items[0];
+    expect(db.setNextStage(evaluated.applicationId, null).status).toBe(400);
+    expect(db.setNextStage(evaluated.applicationId, { invited: 'tak' }).status).toBe(400);
+    expect(db.setNextStage('nie-ma', { invited: true }).status).toBe(404);
+  });
+
+  it('zaproszenie: zgłoszenie ocenione chwilę temu można od razu zaprosić', () => {
+    const target = toReview()[0];
+    db.evaluateSubmission(target.submissionId!, requestFor(rubricOf(target.applicationId), [0, 0, 0, 0]));
+    expect(db.setNextStage(target.applicationId, { invited: true }).status).toBe(200);
+  });
+
+  it('załącznik: pobranie istniejącego i brak nieistniejącego', () => {
+    type Sub = { attachments: { attachmentId: string }[] };
+    const withFiles = toReview().find((i) => (db.getSubmission(i.applicationId).body as Sub).attachments.length > 0)!;
+    const submission = db.getSubmission(withFiles.applicationId).body as Sub;
+    expect(db.getAttachment(withFiles.submissionId!, submission.attachments[0].attachmentId).status).toBe(200);
+    expect(db.getAttachment(withFiles.submissionId!, 'brak').status).toBe(404);
+  });
+});
+
 

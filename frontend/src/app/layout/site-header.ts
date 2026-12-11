@@ -14,6 +14,7 @@ import { AuthService } from '../core/auth/auth.service';
         @if (auth.user(); as user) {
           @if (user.profileType === 'Employer') {
             <a routerLink="/panel" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Moje oferty</a>
+            <a routerLink="/panel/zgloszenia" routerLinkActive="active">Zgłoszenia</a>
             <a routerLink="/panel/profil" routerLinkActive="active">Profil firmy</a>
           } @else {
             <a routerLink="/aplikacje" routerLinkActive="active">Moje rekrutacje</a>
