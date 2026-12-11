@@ -1,10 +1,16 @@
-import { ApplicationStatus, WorkDimension, WorkMode } from '../core/models/api.models';
+import { ApplicationStatus, OfferStatus, WorkDimension, WorkMode } from '../core/models/api.models';
 
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   NotStarted: 'Nie rozpoczęto',
   InProgress: 'W realizacji',
   SubmittedForReview: 'Przesłane do oceny',
   ProcessFinished: 'Zakończony proces',
+};
+
+export const OFFER_STATUS_LABELS: Record<OfferStatus, string> = {
+  Draft: 'Szkic',
+  Open: 'Opublikowana',
+  Closed: 'Zamknięta',
 };
 
 export const WORK_MODE_LABELS: Record<WorkMode, string> = {

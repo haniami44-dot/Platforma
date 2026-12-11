@@ -1,6 +1,7 @@
 import { HttpParams } from '@angular/common/http';
 import {
   CategoryDto,
+  EmployerOfferDto,
   FileFormat,
   OfferDto,
   PagedResult,
@@ -134,6 +135,56 @@ export const MOCK_OFFERS: OfferDto[] = SPECS.map((s, i) => {
   };
   return offer;
 });
+
+// ---- Oferty zalogowanego pracodawcy (panel pracodawcy) ----
+/**
+ * Oferty "należące" do mockowego pracodawcy we wszystkich statusach: trzy opublikowane,
+ * szkic bez zadania i zamknięta. Nazwę firmy podmienia mock-db na nazwę z profilu pracodawcy.
+ */
+export const MOCK_EMPLOYER_OFFERS: OfferDto[] = [
+  MOCK_OFFERS[1],
+  MOCK_OFFERS[0],
+  MOCK_OFFERS[3],
+  {
+    ...MOCK_OFFERS[4],
+    offerId: uuid('5', 201),
+    title: 'Content marketing (szkic)',
+    status: 'Draft',
+    applicationsCount: 0,
+    applicationLimitReached: false,
+    createdAt: '2026-12-11T08:00:00.000Z',
+    taskPreview: null,
+  },
+  {
+    ...MOCK_OFFERS[6],
+    offerId: uuid('5', 202),
+    title: 'Asystent sprzedaży (edycja jesienna)',
+    status: 'Closed',
+    createdAt: '2026-10-05T09:00:00.000Z',
+    taskPreview: { ...MOCK_OFFERS[6].taskPreview!, taskId: uuid('7', 202) },
+  },
+];
+
+/** Liczba rozwiązań czekających na ocenę - dane przykładowe, w kolejności MOCK_EMPLOYER_OFFERS. */
+const MOCK_TO_REVIEW = [3, 0, 1, 0, 0];
+
+/** OfferDto -> element listy GET /employers/me/offers. */
+export function toEmployerOffer(offer: OfferDto): EmployerOfferDto {
+  const index = MOCK_EMPLOYER_OFFERS.findIndex((o) => o.offerId === offer.offerId);
+  return {
+    offerId: offer.offerId,
+    title: offer.title,
+    status: offer.status,
+    applicationLimit: offer.applicationLimit,
+    applicationsCount: offer.applicationsCount,
+    toReviewCount: MOCK_TO_REVIEW[index] ?? 0,
+    createdAt: offer.createdAt,
+    updatedAt: new Date(Date.parse(offer.createdAt) + 24 * 3600 * 1000).toISOString(),
+    task: offer.taskPreview
+      ? { taskId: offer.taskPreview.taskId, title: offer.taskPreview.title, deadline: offer.taskPreview.deadline }
+      : null,
+  };
+}
 
 // ---- Zapytania ----
 /** Odwzorowuje filtrowanie i paginację z GET /api/offers (zwraca tylko oferty Open). */

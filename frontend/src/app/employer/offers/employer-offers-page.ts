@@ -1,0 +1,133 @@
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { toUserMessage } from '../../core/api/api-error';
+import { EmployersService } from '../../core/api/employers.service';
+import { OfferStatus } from '../../core/models/api.models';
+import { formatDateTime } from '../../shared/labels';
+import { OfferStatusBadge } from '../../shared/offer-status-badge';
+import { StateMessage } from '../../shared/state-message';
+
+type StatusFilter = '' | OfferStatus;
+
+/**
+ * Panel pracodawcy: lista własnych ofert (GET /api/employers/me/offers) i skrót do profilu firmy.
+ * Akcje „Nowa oferta”, „Edytuj” i „Zamknij” są przygotowane jako nieaktywne miejsca na kolejne etapy.
+ */
+@Component({
+  selector: 'app-employer-offers-page',
+  imports: [RouterLink, StateMessage, OfferStatusBadge],
+  template: `
+    <header class="head">
+      <div>
+        <h1>Panel pracodawcy</h1>
+        @if (profile.value(); as p) { <p class="company">{{ p.companyName }}</p> }
+      </div>
+      <button type="button" class="btn btn--primary" disabled title="Dostępne w kolejnym etapie">+ Nowa oferta</button>
+    </header>
+
+    @if (profile.value(); as p) {
+      @if (!p.isApproved) {
+        <p class="notice" role="status">
+          Konto firmy czeka na zatwierdzenie. Publikowanie ofert będzie możliwe po zatwierdzeniu konta.
+        </p>
+      }
+    }
+
+    <h2 class="sr">Moje oferty</h2>
+    <div class="tabs" role="group" aria-label="Filtr statusu oferty">
+      @for (tab of tabs; track tab.value) {
+        <button type="button" class="tab" [class.tab--active]="status() === tab.value"
+          [attr.aria-pressed]="status() === tab.value" (click)="status.set(tab.value)">{{ tab.label }}</button>
+      }
+    </div>
+
+    @if (offers.isLoading()) {
+      <app-state-message kind="loading" text="Ładowanie ofert…" />
+    } @else if (offers.error()) {
+      <app-state-message kind="error" [text]="errorText()">
+        <button type="button" class="btn btn--primary" (click)="offers.reload()">Spróbuj ponownie</button>
+      </app-state-message>
+    } @else if (offers.value(); as list) {
+      @if (list.items.length === 0) {
+        @if (status() === '') {
+          <app-state-message kind="empty" text="Nie masz jeszcze żadnych ofert. Tworzenie ofert pojawi się w kolejnym etapie." />
+        } @else {
+          <app-state-message kind="empty" text="Brak ofert w tym statusie." />
+        }
+      } @else {
+        <ul class="list">
+          @for (o of list.items; track o.offerId) {
+            <li class="card">
+              <div class="card__top">
+                <a class="card__title" [routerLink]="['/panel/oferty', o.offerId]">{{ o.title }}</a>
+                <app-offer-status-badge [status]="o.status" />
+              </div>
+              <p class="card__meta">
+                @if (o.task; as task) {
+                  Zadanie: <strong>{{ task.title }}</strong>@if (task.deadline) { · termin: {{ formatDate(task.deadline) }} }
+                } @else {
+                  Brak zadania w tej ofercie
+                }
+              </p>
+              <ul class="stats">
+                <li>Zgłoszenia: <strong>{{ o.applicationsCount }}{{ o.applicationLimit !== null ? '/' + o.applicationLimit : ' (bez limitu)' }}</strong></li>
+                <li [class.stats--attention]="o.toReviewCount > 0">Do oceny: <strong>{{ o.toReviewCount }}</strong></li>
+                <li>Utworzono: {{ formatDate(o.createdAt) }}</li>
+              </ul>
+              <div class="actions">
+                <a class="btn" [routerLink]="['/panel/oferty', o.offerId]">Szczegóły</a>
+                <button type="button" class="btn" disabled title="Dostępne w kolejnym etapie">Edytuj</button>
+                @if (o.status === 'Open') {
+                  <button type="button" class="btn" disabled title="Dostępne w kolejnym etapie">Zamknij ofertę</button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  `,
+  styles: `
+    .head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 8px 0 16px; }
+    h1 { margin: 0; font-size: 26px; }
+    .company { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .notice { margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: #fff3cd; color: #7a5a00; font-size: 14px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab { padding: 7px 16px; border: 2px solid var(--blue); border-radius: 999px; background: #fff; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+    .tab--active { background: var(--blue); color: #fff; font-weight: 600; }
+    .list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+    .card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; border-radius: 24px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+    .card:hover { box-shadow: 0 4px 14px rgb(0 0 0 / 14%); }
+    .card__top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .card__title { color: inherit; font-size: 17px; font-weight: 700; text-decoration: none; }
+    .card__title::after { content: ''; position: absolute; inset: 0; border-radius: 24px; }
+    .card__meta { margin: 0; color: var(--muted); font-size: 13px; }
+    .stats { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+    .stats--attention { color: #1f4f9e; font-weight: 600; }
+    .actions { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+    .actions .btn { padding: 6px 16px; font-size: 13px; }
+    .actions .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+    @media (max-width: 560px) { .head { flex-direction: column; align-items: flex-start; } }
+  `,
+})
+export class EmployerOffersPage {
+  private readonly api = inject(EmployersService);
+
+  protected readonly tabs: { value: StatusFilter; label: string }[] = [
+    { value: '', label: 'Wszystkie' },
+    { value: 'Draft', label: 'Szkice' },
+    { value: 'Open', label: 'Opublikowane' },
+    { value: 'Closed', label: 'Zamknięte' },
+  ];
+  protected readonly status = signal<StatusFilter>('');
+
+  protected readonly profile = rxResource({ stream: () => this.api.profile() });
+  protected readonly offers = rxResource({
+    params: () => this.status(),
+    stream: ({ params }) => this.api.offers(params || undefined),
+  });
+  protected readonly errorText = computed(() => toUserMessage(this.offers.error()));
+  protected readonly formatDate = formatDateTime;
+}

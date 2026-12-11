@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { accessGuard } from './core/auth/guards';
+import { accessGuard, employerGuard } from './core/auth/guards';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'oferty' },
@@ -58,6 +58,25 @@ export const routes: Routes = [
     canActivate: [accessGuard({ requireProfile: false })],
     loadComponent: () =>
       import('./student/profile/profile-form-page').then((m) => m.ProfileFormPage),
+  },
+  // ---- Panel pracodawcy ----
+  {
+    path: 'panel',
+    title: 'Panel pracodawcy',
+    canActivate: [employerGuard({ requireProfile: true })],
+    loadComponent: () => import('./employer/offers/employer-offers-page').then((m) => m.EmployerOffersPage),
+  },
+  {
+    path: 'panel/profil',
+    title: 'Profil firmy',
+    canActivate: [employerGuard({ requireProfile: false })],
+    loadComponent: () => import('./employer/profile/employer-profile-page').then((m) => m.EmployerProfilePage),
+  },
+  {
+    path: 'panel/oferty/:offerId',
+    title: 'Szczegóły oferty',
+    canActivate: [employerGuard({ requireProfile: true })],
+    loadComponent: () => import('./employer/offer-details/employer-offer-page').then((m) => m.EmployerOfferPage),
   },
   { path: '**', redirectTo: 'oferty' },
 ];

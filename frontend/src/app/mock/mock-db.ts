@@ -1,6 +1,9 @@
-import {
+﻿import {
   ApplicationDetailDto,
   ApplicationSummaryDto,
+  EmployerOfferDto,
+  EmployerProfileDto,
+  EmployerProfileRequest,
   EvaluationDto,
   OfferDto,
   StartApplicationResponse,
@@ -12,7 +15,7 @@ import {
   StudentProfileRequest,
   UserDto,
 } from '../core/models/api.models';
-import { MOCK_CATEGORIES, MOCK_OFFERS, MOCK_SKILLS } from './mock-data';
+import { MOCK_CATEGORIES, MOCK_EMPLOYER_OFFERS, MOCK_OFFERS, MOCK_SKILLS, toEmployerOffer } from './mock-data';
 
 /** Wynik "zapytania" do mocka: kod HTTP + treść. */
 export interface MockResult {
@@ -40,6 +43,8 @@ interface MockState {
   evaluations: Record<string, EvaluationDto>;
   /** Umiejętności zadeklarowane przez studenta (StudentSkill). */
   declaredSkills: { skillId: string; declaredLevel: SkillLevel }[];
+  /** Profil firmy (konto pracodawcy). Student i pracodawca wzajemnie się wykluczają. */
+  employer: EmployerProfileDto | null;
 }
 
 const KEY = 'mock.db';
@@ -50,6 +55,7 @@ const emptyState = (): MockState => ({
   submissions: {},
   evaluations: {},
   declaredSkills: [],
+  employer: null,
 });
 
 /**
@@ -83,8 +89,8 @@ function toUser(state: MockState): UserDto | null {
   if (!state.user) return null;
   return {
     ...state.user,
-    profileType: state.student ? 'Student' : null,
-    profileCompleted: !!state.student?.termsAcceptedAt,
+    profileType: state.student ? 'Student' : state.employer ? 'Employer' : null,
+    profileCompleted: state.employer ? true : !!state.student?.termsAcceptedAt,
   };
 }
 
@@ -163,6 +169,7 @@ export function putStudent(body: Partial<StudentProfileRequest> | null): MockRes
 
   const state = load();
   if (!state.user) return fail(401, 'UNAUTHORIZED', 'Brak konta.');
+  if (state.employer) return fail(409, 'PROFILE_TYPE_CONFLICT', 'To konto ma już profil pracodawcy.');
   state.user = { ...state.user, firstName: body!.firstName!.trim(), lastName: body!.lastName!.trim() };
   state.student = {
     userId: state.user.userId,
@@ -175,6 +182,57 @@ export function putStudent(body: Partial<StudentProfileRequest> | null): MockRes
   };
   save(state);
   return ok(state.student);
+}
+
+// ---- Pracodawca ----
+
+export function getEmployer(): MockResult {
+  const { employer } = load();
+  return employer ? ok(employer) : fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
+}
+
+/** PUT /employers/me: wymagane nazwa firmy oraz imię i nazwisko rekrutera; `isApproved` tylko do odczytu. */
+export function putEmployer(body: Partial<EmployerProfileRequest> | null): MockResult {
+  const details: Record<string, string[]> = {};
+  if (!body?.companyName?.trim()) details['companyName'] = ['Nazwa firmy jest wymagana.'];
+  if (!body?.recruiterFirstName?.trim()) details['recruiterFirstName'] = ['Imię jest wymagane.'];
+  if (!body?.recruiterLastName?.trim()) details['recruiterLastName'] = ['Nazwisko jest wymagane.'];
+  if (Object.keys(details).length > 0) return fail(400, 'VALIDATION_ERROR', 'Niepoprawne dane.', details);
+
+  const state = load();
+  if (!state.user) return fail(401, 'UNAUTHORIZED', 'Brak konta.');
+  if (state.student) return fail(409, 'PROFILE_TYPE_CONFLICT', 'To konto ma już profil studenta.');
+  state.employer = {
+    userId: state.user.userId,
+    email: state.user.email,
+    companyName: body!.companyName!.trim(),
+    companyDescription: body!.companyDescription?.trim() || null,
+    industry: body!.industry?.trim() || null,
+    recruiterFirstName: body!.recruiterFirstName!.trim(),
+    recruiterLastName: body!.recruiterLastName!.trim(),
+    // W MVP backend zatwierdza konta ręcznie; w mocku konto jest zatwierdzone.
+    isApproved: state.employer?.isApproved ?? true,
+  };
+  save(state);
+  return ok(state.employer);
+}
+
+/** GET /employers/me/offers: oferty pracodawcy we wszystkich statusach (filtr `status`, paginacja). */
+export function getEmployerOffers(status: string | null, page = 1, pageSize = 20): MockResult {
+  const { employer } = load();
+  if (!employer) return fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
+  const filtered = MOCK_EMPLOYER_OFFERS.filter((o) => !status || o.status === status)
+    .map(toEmployerOffer)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const items: EmployerOfferDto[] = filtered.slice((page - 1) * pageSize, page * pageSize);
+  return ok({ items, page, pageSize, totalCount: filtered.length });
+}
+
+/** GET /offers/{id} dla właściciela: także oferty Draft i Closed (nazwa firmy z profilu pracodawcy). */
+export function getOwnOffer(offerId: string): OfferDto | undefined {
+  const { employer } = load();
+  const offer = employer ? MOCK_EMPLOYER_OFFERS.find((o) => o.offerId === offerId) : undefined;
+  return offer && employer ? { ...offer, employer: { companyName: employer.companyName } } : undefined;
 }
 
 /** POST /tasks/{taskId}/applications */
@@ -384,3 +442,4 @@ export function getApplication(applicationId: string): MockResult {
   };
   return ok(detail);
 }
+

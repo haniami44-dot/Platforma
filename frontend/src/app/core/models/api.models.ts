@@ -51,6 +51,41 @@ export interface StudentProfileRequest {
   termsAccepted: boolean;
 }
 
+// ---- Pracodawca ----
+export interface EmployerProfileDto {
+  userId: string;
+  email: string;
+  companyName: string;
+  companyDescription: string | null;
+  industry: string | null;
+  recruiterFirstName: string;
+  recruiterLastName: string;
+  /** Tylko do odczytu; w MVP backend ustawia je ręcznie. Publikowanie ofert wymaga `true`. */
+  isApproved: boolean;
+}
+
+export interface EmployerProfileRequest {
+  companyName: string;
+  companyDescription?: string | null;
+  industry?: string | null;
+  recruiterFirstName: string;
+  recruiterLastName: string;
+}
+
+/** Element GET /api/employers/me/offers (oferty pracodawcy we wszystkich statusach). */
+export interface EmployerOfferDto {
+  offerId: string;
+  title: string;
+  status: OfferStatus;
+  applicationLimit: number | null;
+  applicationsCount: number;
+  /** Liczba aplikacji w statusie SubmittedForReview. */
+  toReviewCount: number;
+  createdAt: string;
+  updatedAt: string;
+  task: { taskId: string; title: string; deadline: string | null } | null;
+}
+
 // ---- Słowniki ----
 export interface CategoryDto {
   categoryId: string;

@@ -1,4 +1,4 @@
-import { MOCK_OFFERS } from './mock-data';
+﻿import { MOCK_OFFERS } from './mock-data';
 import * as db from './mock-db';
 
 const openTaskId = () => MOCK_OFFERS.find((o) => !o.applicationLimitReached)!.taskPreview!.taskId;
@@ -73,6 +73,34 @@ describe('mock-db (konto, profil, aplikacje)', () => {
     expect((db.getApplication(id).body as { status: string }).status).toBe('ProcessFinished');
   });
 
+  it('pracodawca: profil firmy, wykluczanie ról, lista ofert z filtrem statusu', () => {
+    db.getMe();
+    expect(db.getEmployer().status).toBe(404);
+    expect(db.getEmployerOffers(null).status).toBe(404);
+    expect(db.putEmployer({ companyName: ' ', recruiterFirstName: 'Anna' }).status).toBe(400);
+
+    const saved = db.putEmployer({ companyName: 'Firma', recruiterFirstName: 'Anna', recruiterLastName: 'Nowak' });
+    expect(saved.status).toBe(200);
+    expect(db.getMe().body).toMatchObject({ profileType: 'Employer', profileCompleted: true });
+    expect(db.putStudent(profile).status).toBe(409);
+
+    type Offer = { offerId: string; status: string; task: unknown };
+    const all = (db.getEmployerOffers(null).body as { items: Offer[]; totalCount: number });
+    expect(all.totalCount).toBe(5);
+    const draft = all.items.find((o) => o.status === 'Draft')!;
+    expect(draft.task).toBeNull();
+    expect((db.getEmployerOffers('Open').body as { totalCount: number }).totalCount).toBe(3);
+    expect(db.getOwnOffer(draft.offerId)?.employer.companyName).toBe('Firma');
+    expect(db.getOwnOffer('nie-ma')).toBeUndefined();
+  });
+
+  it('student nie założy profilu pracodawcy', () => {
+    db.getMe();
+    db.putStudent(profile);
+    const r = db.putEmployer({ companyName: 'Firma', recruiterFirstName: 'A', recruiterLastName: 'B' });
+    expect(r.status).toBe(409);
+    expect(db.getOwnOffer('x')).toBeUndefined();
+  });
   it('umiejętności: PUT zmienia tylko deklarowane, potwierdzone zostają; walidacja 0–3', () => {
     db.getMe();
     db.putStudent(profile);
@@ -103,3 +131,4 @@ describe('mock-db (konto, profil, aplikacje)', () => {
     expect(detail.detailedDescription).toBeNull();
   });
 });
+

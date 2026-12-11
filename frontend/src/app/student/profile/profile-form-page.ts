@@ -68,6 +68,14 @@ export class ProfileFormPage implements OnInit {
     });
   }
 
+  /** Rolę pracodawcy można wybrać tylko wtedy, gdy konto nie ma jeszcze profilu studenta. */
+  protected readonly canChooseEmployer = computed(() => this.auth.user()?.profileType !== 'Student');
+
+  /** Wybór roli pracodawcy: dalej uzupełnia się profil firmy (panel pracodawcy). */
+  protected chooseEmployer(): void {
+    void this.router.navigate(['/panel/profil']);
+  }
+
   protected fieldError(field: string): string | null {
     if (!this.submitted()) return null;
     return this.errors()[field] ?? this.serverErrors()[field]?.[0] ?? null;

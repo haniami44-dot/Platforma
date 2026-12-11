@@ -1,4 +1,4 @@
-# Frontend --- Platforma rekrutacyjna (Angular)
+﻿# Frontend --- Platforma rekrutacyjna (Angular)
 
 Dokumentacja produktu i kontrakt API: [`../docs`](../docs). Typy DTO
 (`src/app/core/models/api.models.ts`) odpowiadają `API_CONTRACT.md` v1.1.
@@ -27,7 +27,7 @@ Aby pracować z prawdziwym backendem lokalnie: ustaw `useMockApi: false` w
 (`/api` jest przekierowywane przez dev-server).
 
 Symulacja stanów w Mock API (parametr w adresie strony):
-`/oferty?mock=error`, `/oferty?mock=empty`, `/oferty?mock=slow`.
+`/oferty?mock=error`, `/oferty?mock=empty`, `/oferty?mock=slow`, a w panelu pracodawcy `/panel?mock=unapproved` (konto niezatwierdzone) i `/panel?mock=empty` (brak ofert).
 
 ## Struktura
 
@@ -40,3 +40,4 @@ src/app/
   shared/        etykiety i formatowanie
   student/       ekrany studenta (lazy-loaded)
 ```
+

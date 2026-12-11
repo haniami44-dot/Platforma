@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+﻿import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { mergeMap, of, throwError, timer } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { MOCK_CATEGORIES, MOCK_OFFERS, MOCK_SKILLS, queryOffers } from './mock-data';
@@ -12,6 +12,7 @@ import * as db from './mock-db';
  * Symulacja stanów (parametr w adresie strony, np. http://localhost:4200/oferty?mock=error):
  *   ?mock=error  - błąd serwera (500) dla zapytań GET
  *   ?mock=empty  - pusta lista ofert
+ *   ?mock=unapproved - konto pracodawcy niezatwierdzone
  *   ?mock=slow   - wolna odpowiedź (3 s)
  */
 export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
@@ -46,7 +47,9 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     }
     const offerMatch = /^\/offers\/([^/]+)$/.exec(path);
     if (offerMatch) {
-      const offer = MOCK_OFFERS.find((o) => o.offerId === offerMatch[1] && o.status === 'Open');
+      // Właściciel (zalogowany pracodawca) widzi też własne oferty Draft i Closed.
+      const own = req.headers.get('Authorization') ? db.getOwnOffer(offerMatch[1]) : undefined;
+      const offer = own ?? MOCK_OFFERS.find((o) => o.offerId === offerMatch[1] && o.status === 'Open');
       return offer ? respond(200, offer) : error(404, 'NOT_FOUND', 'Oferta nie istnieje.');
     }
     if (path === '/categories') return respond(200, { items: MOCK_CATEGORIES });
@@ -56,6 +59,7 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   // ---- Endpointy wymagające zalogowania (token Bearer) ----
   const protectedRoute =
     path === '/users/me' || path === '/students/me' || path === '/students/me/skills' ||
+    path === '/employers/me' || path === '/employers/me/offers' ||
     path === '/applications/me' ||
     path.startsWith('/applications/') || path.startsWith('/submissions/') ||
     /^\/tasks\/[^/]+\/applications$/.test(path);
@@ -66,6 +70,16 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     if (method === 'GET' && path === '/users/me') return result(db.getMe());
     if (method === 'GET' && path === '/students/me') return result(db.getStudent());
     if (method === 'PUT' && path === '/students/me') return result(db.putStudent(req.body as never));
+    // ?mock=unapproved: konto pracodawcy czeka na zatwierdzenie (isApproved: false).
+    const approval = (r: db.MockResult): db.MockResult =>
+      mode === 'unapproved' && r.status === 200 ? { ...r, body: { ...(r.body as object), isApproved: false } } : r;
+    if (method === 'GET' && path === '/employers/me') return result(approval(db.getEmployer()));
+    if (method === 'PUT' && path === '/employers/me') return result(approval(db.putEmployer(req.body as never)));
+    if (method === 'GET' && path === '/employers/me/offers') {
+      if (mode === 'empty') return respond(200, { items: [], page: 1, pageSize: 20, totalCount: 0 });
+      const q = req.params;
+      return result(db.getEmployerOffers(q.get('status'), Number(q.get('page')) || 1, Number(q.get('pageSize')) || 20));
+    }
     // ?mock=empty: brak umiejętności potwierdzonych (pusty stan na ekranie profilu).
     if (method === 'GET' && path === '/students/me/skills') return result(db.getMySkills(mode !== 'empty'));
     if (method === 'PUT' && path === '/students/me/skills') return result(db.putMySkills(req.body as never));
@@ -87,3 +101,4 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   console.warn(`[Mock API] Brak mocka dla ${method} ${path}`);
   return error(404, 'NOT_FOUND', `Brak mocka dla ${method} ${path}`);
 };
+
