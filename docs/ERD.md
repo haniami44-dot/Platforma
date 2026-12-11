@@ -1,7 +1,8 @@
 # ERD --- Platforma rekrutacyjna oparta na zadaniach
 
-> Wersja: 1.0\
-> Status: propozycja bazowa do implementacji MVP\
+> Wersja: 1.1\
+> Status: propozycja bazowa do implementacji MVP (uwzględnia decyzje MVP
+> frontend/backend, zob. sekcja "Zmiany w 1.1")\
 > Baza danych: PostgreSQL\
 > Źródło wymagań: `UserFlow.md`
 
@@ -10,7 +11,10 @@
 1.  System ma dwa typy profili: Student oraz Employer. Konto użytkownika
     jest wspólne.
 2.  Użytkownik może mieć maksymalnie jeden profil studenta albo jeden
-    profil pracodawcy.
+    profil pracodawcy. Konto `USER` tworzy backend automatycznie przy
+    pierwszym `GET /api/users/me` (dane z tokena Microsoft). Rolę
+    użytkownika wyznacza pierwszy utworzony profil (Student albo
+    Employer); do tego czasu użytkownik nie ma typu profilu.
 3.  Jedna oferta (`Offer`) ma dokładnie jedno zadanie (`Task`). Zadanie
     nie może istnieć bez oferty.
 4.  Student aplikuje na zadanie należące do oferty. Jedna aplikacja
@@ -18,12 +22,15 @@
 5.  Jedna aplikacja może mieć maksymalnie jedno zgłoszenie
     (`Submission`), a jedno zgłoszenie maksymalnie jedną ocenę
     (`Evaluation`).
-6.  Zadanie ma kryteria oceny, a każde kryterium ma zdefiniowane poziomy
-    (`CriterionLevel`).
+6.  Zadanie ma kryteria oceny, a każde kryterium ma dokładnie 4 poziomy
+    (`CriterionLevel`, `LevelNumber` 0--3).
 7.  Przy ocenie rekruter wybiera dokładnie jeden poziom dla każdego
-    kryterium i dodaje wymagany komentarz.
-8.  Załączniki są przekazywane w ramach zgłoszenia. Po wysłaniu
-    zgłoszenia student nie może go edytować.
+    kryterium. Komentarz do kryterium oraz ogólny feedback są
+    opcjonalne i nie mają minimalnej długości (zob. limity maksymalne w
+    sekcji EVALUATION).
+8.  Zgłoszenie zawiera co najmniej jedno z: plik (maks. 3 pliki, każdy
+    do 10 MB), link, odpowiedź tekstowa. Po wysłaniu zgłoszenia student
+    nie może go edytować.
 9.  Zaproszenie do kolejnego etapu jest niezależne od wyniku zadania ---
     można zaprosić także osobę, która nie osiągnęła progu zaliczenia.
 10. Poziom potwierdzonej umiejętności wynika z historii ocenionych
@@ -34,7 +41,15 @@
     faktyczny czas wysłania i wylicza, czy zgłoszenie było spóźnione.
 13. Logowanie odbywa się przez Microsoft identity provider / Microsoft
     Authenticator. Aplikacja nie przechowuje własnego hasła użytkownika,
-    jeśli uwierzytelnianie jest w całości delegowane do Microsoft.
+    a uwierzytelnianie jest w całości delegowane do Microsoft (brak
+    rejestracji z hasłem i resetowania hasła).
+14. Moderacja zadań jest poza MVP. Konta pracodawców testowych
+    zatwierdza ręcznie administrator (`Employer.IsApproved`).
+15. Limit zgłoszeń (`ApplicationLimit`) należy do oferty, nie do
+    zadania.
+16. Powiadomienia w interfejsie oraz profil kompetencji (umiejętności
+    potwierdzone) są poza zakresem pierwszego przepływu; tabele
+    pozostają w modelu.
 
 ## 2. Diagram ERD
 
@@ -75,6 +90,7 @@ erDiagram
         uuid UserId PK,FK
         string University
         string FieldOfStudy
+        datetime TermsAcceptedAt
         datetime CreatedAt
         datetime UpdatedAt
     }
@@ -113,7 +129,7 @@ erDiagram
         int PassThreshold
         int TimeLimitMinutes
         datetime Deadline
-        string ResponseFormat
+        jsonb ResponseFormat
         bigint MaxFileSizeBytes
         datetime CreatedAt
         datetime UpdatedAt
@@ -147,6 +163,7 @@ erDiagram
         string Status
         datetime AppliedAt
         datetime StartedAt
+        datetime EndsAt
         datetime SubmittedAt
         boolean InvitedToNextStage
         datetime NextStageUpdatedAt
@@ -154,7 +171,8 @@ erDiagram
     SUBMISSION {
         uuid SubmissionId PK
         uuid ApplicationId FK,UK
-        string Description
+        text Description
+        string Link
         datetime SubmittedAt
         boolean IsLate
     }
@@ -180,7 +198,6 @@ erDiagram
         uuid CriterionId FK
         int LevelNumber
         string Description
-        decimal Points
     }
     EVALUATION {
         uuid EvaluationId PK
@@ -196,7 +213,7 @@ erDiagram
         uuid EvaluationId FK
         uuid CriterionId FK
         uuid CriterionLevelId FK
-        string Comment
+        string Comment "opcjonalny"
     }
     NOTIFICATION {
         uuid NotificationId PK
@@ -228,14 +245,22 @@ Profil studenta, klucz główny jest jednocześnie FK do `USER.UserId`.
 
 -   `University`, `FieldOfStudy` --- opcjonalne, jeśli formularz MVP
     dopuszcza nieuzupełnienie.
+-   `TermsAcceptedAt` --- moment akceptacji warunków i zgód, ustawiany
+    przez backend, gdy klient prześle `termsAccepted: true`. Profil
+    studenta jest kompletny (`profileCompleted`), gdy istnieje i ma
+    ustawione `TermsAcceptedAt`.
+-   Imię i nazwisko studenta są przechowywane w `USER`
+    (`FirstName`, `LastName`); `PUT /api/students/me` może je
+    zaktualizować.
 
 ### EMPLOYER
 
 Profil firmy/rekrutera, klucz główny jest jednocześnie FK do
 `USER.UserId`.
 
--   `IsApproved` --- domyślnie `false`; administrator zatwierdza konto
-    pracodawcy przed publikacją ofert.
+-   `IsApproved` --- domyślnie `false`; w MVP konta testowe zatwierdza
+    się ręcznie w bazie (brak moderacji i panelu administratora).
+    Zatwierdzenie jest wymagane przed publikacją ofert.
 -   Operacje pracodawcy muszą być ograniczone do jego własnych ofert i
     zgłoszeń.
 
@@ -245,7 +270,8 @@ Oferta pracy, praktyk lub stażu.
 
 -   `EmployerId` --- FK do `EMPLOYER.UserId`.
 -   `Status` --- `Draft`, `Open`, `Closed`.
--   `ApplicationLimit` --- opcjonalny dodatni limit liczby aplikacji.
+-   `ApplicationLimit` --- opcjonalny dodatni limit liczby aplikacji;
+    należy do oferty (nie do zadania).
 -   `WorkMode` --- np. `Remote`, `Hybrid`, `OnSite`.
 -   `WorkDimension` --- np. `FullTime`, `PartTime`, `Internship`.
 -   `CategoryId` --- opcjonalny FK do kategorii.
@@ -260,11 +286,13 @@ Jedno zadanie przypisane do jednej oferty.
 -   `PassThreshold` --- próg zaliczenia w procentach, zakres 0--100.
 -   `TimeLimitMinutes` --- dodatnia liczba minut.
 -   `Deadline` --- termin końcowy zadania, jeśli został ustawiony.
--   `ResponseFormat` --- np. `pdf`, `zip`, `jpg`, `py`; dla wielu
-    formatów można przechowywać listę w JSONB albo wydzielić tabelę
-    `TASK_ALLOWED_FORMAT`.
--   `MaxFileSizeBytes` --- maksymalny rozmiar pojedynczego pliku lub
-    zgłoszenia; należy jednoznacznie ustalić zakres limitu w API.
+-   `ResponseFormat` --- lista (JSONB) dozwolonych formatów plików,
+    podzbiór: `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `zip`,
+    `txt`. Jest to lista formatów dla plików; link i odpowiedź tekstowa
+    są zawsze dozwolone jako dodatkowa forma odpowiedzi.
+-   `MaxFileSizeBytes` --- limit rozmiaru **pojedynczego pliku**;
+    domyślnie 10485760 (10 MB). Maksymalna liczba plików w zgłoszeniu
+    jest stała dla platformy: 3.
 -   `PreliminaryDescription` jest widoczna przed rozpoczęciem.
     `DetailedDescription` backend udostępnia dopiero po rozpoczęciu
     aplikacji.
@@ -282,9 +310,11 @@ Umiejętności zadeklarowane przez studenta. `DeclaredLevel` nie jest
 poziomem potwierdzonym przez platformę.
 
 -   PK złożony: `(StudentId, SkillId)`.
--   Poziom deklarowany w ustalonym zakresie, np. 0--3.
+-   Poziom deklarowany w ustalonym zakresie 0--3.
 -   Poziom potwierdzony należy wyliczać z historii ocenionych zadań. Nie
     pozwalaj studentowi ustawiać go przez `PUT`.
+-   Tabela i endpointy pozostają w modelu, ale ekran umiejętności i
+    profil kompetencji są poza pierwszym przepływem frontendu.
 
 ### TASK_SKILL
 
@@ -300,9 +330,16 @@ Aplikacja studenta na zadanie.
 -   Unikalność: `(StudentId, TaskId)` --- student może aplikować na dane
     zadanie tylko raz.
 -   `Status`: `NotStarted`, `InProgress`, `SubmittedForReview`,
-    `UnderReview`, `ProcessFinished`.
+    `ProcessFinished`. Status `UnderReview` został usunięty z MVP
+    (ocena przenosi aplikację bezpośrednio z `SubmittedForReview` do
+    `ProcessFinished`). Zakładka pracodawcy „Do oceny” odpowiada
+    statusowi `SubmittedForReview`.
 -   `AppliedAt` --- moment utworzenia aplikacji.
 -   `StartedAt` --- ustawiany przez backend przy rozpoczęciu zadania.
+-   `EndsAt` --- koniec limitu czasu, ustawiany przez backend przy
+    rozpoczęciu zadania; `NULL` przed startem. Reguła wyliczania
+    (m.in. start po `Task.Deadline`) jest decyzją backendu --- zob.
+    „Otwarte decyzje” w `API_CONTRACT.md`.
 -   `SubmittedAt` --- ustawiany przy wysłaniu zgłoszenia.
 -   `InvitedToNextStage` --- niezależna informacja o zaproszeniu do
     kolejnego etapu; nie wynika z `IsPassed`.
@@ -314,25 +351,36 @@ Aplikacja studenta na zadanie.
 Jedno zgłoszenie na aplikację.
 
 -   `Submission.ApplicationId` --- FK i `UNIQUE`.
--   `IsLate` wylicza backend na podstawie `SubmittedAt` oraz
-    obowiązującego terminu. Można je przechowywać jako migawkę decyzji z
-    chwili wysłania.
+-   `Description` --- opcjonalna odpowiedź tekstowa.
+-   `Link` --- opcjonalny adres URL (http/https).
+-   Zgłoszenie musi zawierać co najmniej jedno z: załącznik, `Link`,
+    `Description`.
+-   Maksymalnie 3 załączniki na zgłoszenie, każdy do
+    `Task.MaxFileSizeBytes` (domyślnie 10 MB).
+-   `IsLate` wylicza backend na podstawie `SubmittedAt` i
+    `Application.EndsAt` (oraz ewentualnie `Task.Deadline`, wg decyzji
+    backendu). Można je przechowywać jako migawkę decyzji z chwili
+    wysłania.
 -   `StorageKey` wskazuje plik w prywatnym storage, nie publiczny URL.
 -   Pliki należy autoryzować przy pobieraniu. Waliduj rozszerzenie, MIME
-    type i rozmiar po stronie serwera.
+    type i rozmiar po stronie serwera; dozwolone rozszerzenia to
+    przecięcie `Task.ResponseFormat` z listą: `pdf`, `docx`, `xlsx`,
+    `pptx`, `png`, `jpg`, `zip`, `txt`.
 -   Po utworzeniu zgłoszenia nie dopuszczaj aktualizacji ani
     dodawania/usuwania załączników.
 
 ### RUBRIC_CRITERION i CRITERION_LEVEL
 
-Każde zadanie ma kryteria oceny. Każde kryterium ma co najmniej jeden
-poziom; typowo kilka poziomów uporządkowanych od najniższego do
-najwyższego.
+Każde zadanie ma kryteria oceny. Każde kryterium ma **dokładnie 4
+poziomy** o numerach 0, 1, 2, 3 (0 = najniższy, 3 = najwyższy).
 
--   `Weight` --- dodatnia waga kryterium; suma wag dla zadania powinna
-    wynosić 100 albo być normalizowana przez backend.
--   Unikalność poziomu: `(CriterionId, LevelNumber)`.
--   `Points` --- punkty przypisane do poziomu.
+-   `Weight` --- dodatnia waga kryterium; suma wag dla zadania musi
+    wynosić 100.
+-   Unikalność poziomu: `(CriterionId, LevelNumber)`;
+    `LevelNumber` w zakresie 0--3.
+-   Tabela nie przechowuje punktów poziomu. Udział poziomu w wyniku
+    wynika ze wzoru: `LevelNumber / 3` (poziom 0 = 0%, 1 = 33,33%,
+    2 = 66,67%, 3 = 100%).
 -   Kryteria i poziomy po opublikowaniu zadania powinny być niezmienne,
     jeśli istnieją już aplikacje. Ewentualne zmiany wymagają
     wersjonowania albo blokady edycji.
@@ -344,17 +392,22 @@ Jedna ocena na zgłoszenie.
 -   `Evaluation.SubmissionId` --- FK i `UNIQUE`.
 -   `EvaluatorId` --- FK do `USER.UserId`; backend sprawdza, czy
     użytkownik jest pracodawcą właściciela oferty.
--   `PercentageResult` --- wynik 0--100.
--   `IsPassed` --- wynik porównania z `Task.PassThreshold`.
--   `CriterionEvaluation` --- jeden wybór poziomu i wymagany komentarz
-    dla każdego kryterium.
+-   `PercentageResult` --- wynik 0--100, liczony przez backend:
+    `suma( Weight_i * LevelNumber_i / 3 )` (wagi sumują się do 100),
+    zaokrąglony do 2 miejsc po przecinku.
+-   `IsPassed` --- `PercentageResult >= Task.PassThreshold`.
+-   `Feedback` --- ogólna informacja zwrotna; **opcjonalna**, bez
+    minimalnej długości (limit maksymalny ustala backend, propozycja:
+    2000 znaków).
+-   `CriterionEvaluation` --- jeden wybór poziomu dla każdego kryterium
+    oraz **opcjonalny** komentarz (bez minimalnej długości).
 -   Unikalność: `(EvaluationId, CriterionId)`.
 -   `CriterionLevelId` musi wskazywać poziom należący do tego samego
     kryterium, które wskazuje `CriterionId`.
 -   Wymuś komplet ocen: dla każdego kryterium zadania musi istnieć
     dokładnie jeden wpis `CriterionEvaluation`.
--   Długość komentarza do kryterium: 100--200 znaków, zgodnie z
-    wymaganiami procesu. Walidacja po stronie backendu.
+-   Długość komentarza do kryterium: maksymalnie 200 znaków, brak
+    minimum (komentarz może być pusty). Walidacja po stronie backendu.
 
 ### NOTIFICATION
 
@@ -388,8 +441,8 @@ Zalecane indeksy:
 -   `NOTIFICATION(UserId, ReadAt, CreatedAt)`.
 -   `SKILL(CategoryId, Name)`.
 
-Wartości procentowe i punkty powinny mieć ograniczenia `CHECK` (np.
-0--100). Wszystkie daty przechowuj w UTC (`timestamptz` w PostgreSQL).
+Wartości procentowe powinny mieć ograniczenia `CHECK` (np. 0--100), a
+`CRITERION_LEVEL.LevelNumber` ograniczenie `CHECK (0..3)`. Wszystkie daty przechowuj w UTC (`timestamptz` w PostgreSQL).
 
 ## 5. Statusy i wyliczenia
 
@@ -400,7 +453,7 @@ Wartości procentowe i punkty powinny mieć ograniczenia `CHECK` (np.
 
   Application.Status                  `NotStarted`, `InProgress`,
                                       `SubmittedForReview`,
-                                      `UnderReview`, `ProcessFinished`
+                                      `ProcessFinished`
 
   WorkMode                            `Remote`, `Hybrid`, `OnSite`
 
@@ -439,3 +492,24 @@ Proponowana reguła produktu:
     zasilić danymi seed.
 -   Automatyczne podejmowanie decyzji rekrutacyjnych przez AI.
 -   Publiczne udostępnianie plików zgłoszeń.
+-   Moderacja zadań przed publikacją (konta pracodawców zatwierdzane
+    ręcznie).
+-   Powiadomienia w interfejsie i profil kompetencji (tabele
+    `NOTIFICATION`, `STUDENT_SKILL` pozostają w modelu).
+-   Wersjonowanie rubryki (po publikacji rubryka jest zablokowana).
+
+## 8. Zmiany w 1.1
+
+-   Konto `USER` powstaje przy pierwszym `GET /api/users/me`; rolę
+    wyznacza pierwszy profil.
+-   `STUDENT.TermsAcceptedAt` (zgody).
+-   `APPLICATION.EndsAt`; usunięty status `UnderReview`.
+-   `SUBMISSION.Link`, `Description` jako odpowiedź tekstowa; max 3
+    załączniki po 10 MB; lista dozwolonych formatów.
+-   `TASK.ResponseFormat` jako JSONB; `MaxFileSizeBytes` dotyczy jednego
+    pliku.
+-   `CRITERION_LEVEL`: dokładnie 4 poziomy 0--3, usunięte `Points`;
+    wzór wyniku w sekcji EVALUATION.
+-   Komentarz do kryterium i ogólny feedback opcjonalne (bez minimum).
+-   Moderacja, powiadomienia w UI i profil kompetencji poza pierwszym
+    przepływem.

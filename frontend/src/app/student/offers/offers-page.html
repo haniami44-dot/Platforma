@@ -1,0 +1,134 @@
+<section class="hero">
+  <h1>Znajdź zadanie dla siebie</h1>
+  <p class="hero__lead">Wykonaj praktyczne zadanie, pokaż swoje kompetencje i znajdź pracę.</p>
+
+  <form class="searchbar" role="search" (ngSubmit)="apply()">
+    <input
+      class="searchbar__field searchbar__field--grow"
+      type="search"
+      name="search"
+      placeholder="Szukaj: stanowisko, słowo kluczowe"
+      aria-label="Szukaj ofert"
+      [ngModel]="search()"
+      (ngModelChange)="search.set($event)"
+    />
+    <select
+      class="searchbar__field"
+      name="category"
+      aria-label="Kategoria"
+      [ngModel]="categoryId()"
+      (ngModelChange)="onCategoryChange($event)"
+    >
+      <option value="">Kategoria</option>
+      @for (category of categories(); track category.categoryId) {
+        <option [value]="category.categoryId">{{ category.name }}</option>
+      }
+    </select>
+    <input
+      class="searchbar__field"
+      type="text"
+      name="city"
+      placeholder="Lokalizacja"
+      aria-label="Lokalizacja"
+      [ngModel]="city()"
+      (ngModelChange)="city.set($event)"
+    />
+    <button class="searchbar__submit" type="submit">Szukaj</button>
+  </form>
+</section>
+
+<div class="layout">
+  <aside class="filters" aria-label="Filtry">
+    <h2>Filtry</h2>
+
+    <label class="filters__group">
+      <span>Tryb pracy</span>
+      <select [ngModel]="workMode()" (ngModelChange)="workMode.set($event); apply()">
+        <option value="">Dowolny</option>
+        @for (mode of workModes; track mode[0]) {
+          <option [value]="mode[0]">{{ mode[1] }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="filters__group">
+      <span>Wymiar pracy</span>
+      <select [ngModel]="workDimension()" (ngModelChange)="workDimension.set($event); apply()">
+        <option value="">Dowolny</option>
+        @for (dimension of workDimensions; track dimension[0]) {
+          <option [value]="dimension[0]">{{ dimension[1] }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="filters__group">
+      <span>Umiejętności</span>
+      <div class="chips">
+        @for (skill of visibleSkills(); track skill.skillId) {
+          <button
+            type="button"
+            class="chip"
+            [class.chip--active]="skillIds().includes(skill.skillId)"
+            [attr.aria-pressed]="skillIds().includes(skill.skillId)"
+            (click)="toggleSkill(skill.skillId)"
+          >
+            {{ skill.name }}
+          </button>
+        } @empty {
+          <span class="muted">Brak umiejętności do wyboru.</span>
+        }
+      </div>
+    </div>
+
+    @if (hasFilters()) {
+      <button type="button" class="btn btn--outline" (click)="clearFilters()">Wyczyść filtry</button>
+    }
+  </aside>
+
+  <section class="results" aria-live="polite" [attr.aria-busy]="loading()">
+    @if (loading()) {
+      <div class="state" role="status">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Ładowanie ofert…</p>
+      </div>
+    } @else if (error(); as message) {
+      <div class="state state--error" role="alert">
+        <p>{{ message }}</p>
+        <button type="button" class="btn btn--primary" (click)="load()">Spróbuj ponownie</button>
+      </div>
+    } @else if (result(); as r) {
+      @if (r.items.length === 0) {
+        <div class="state">
+          @if (hasFilters()) {
+            <p>Brak ofert spełniających wybrane kryteria.</p>
+            <button type="button" class="btn btn--outline" (click)="clearFilters()">Wyczyść filtry</button>
+          } @else {
+            <p>Aktualnie nie ma żadnych ofert. Zajrzyj tu wkrótce.</p>
+          }
+        </div>
+      } @else {
+        <p class="results__count">Znalezione oferty: {{ r.totalCount }}</p>
+        @for (offer of r.items; track offer.offerId) {
+          <app-offer-card [offer]="offer" />
+        }
+
+        @if (totalPages() > 1) {
+          <nav class="pager" aria-label="Paginacja">
+            <button type="button" class="btn btn--outline" [disabled]="r.page <= 1" (click)="goToPage(r.page - 1)">
+              Poprzednia
+            </button>
+            <span>Strona {{ r.page }} z {{ totalPages() }}</span>
+            <button
+              type="button"
+              class="btn btn--outline"
+              [disabled]="r.page >= totalPages()"
+              (click)="goToPage(r.page + 1)"
+            >
+              Następna
+            </button>
+          </nav>
+        }
+      }
+    }
+  </section>
+</div>

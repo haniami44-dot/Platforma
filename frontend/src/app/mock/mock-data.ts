@@ -1,0 +1,167 @@
+import { HttpParams } from '@angular/common/http';
+import {
+  CategoryDto,
+  FileFormat,
+  OfferDto,
+  PagedResult,
+  RubricCriterionPreviewDto,
+  SkillDto,
+  WorkDimension,
+  WorkMode,
+} from '../core/models/api.models';
+
+// Dane przykładowe do pracy bez backendu. Nie zawierają danych osobowych.
+// Format identyfikatorów: UUID (prefiks wskazuje typ zasobu).
+const uuid = (prefix: string, n: number) =>
+  `${prefix}0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+// ---- Kategorie i umiejętności ----
+export const MOCK_CATEGORIES: CategoryDto[] = [
+  { categoryId: uuid('c', 1), name: 'IT', description: 'Technologie informacyjne' },
+  { categoryId: uuid('c', 2), name: 'Marketing', description: 'Marketing i komunikacja' },
+  { categoryId: uuid('c', 3), name: 'Sprzedaż', description: 'Sprzedaż i obsługa klienta' },
+  { categoryId: uuid('c', 4), name: 'Zdrowie i uroda', description: 'Zdrowie, uroda i wellness' },
+];
+
+const IT = uuid('c', 1);
+const MARKETING = uuid('c', 2);
+const SALES = uuid('c', 3);
+
+export const MOCK_SKILLS: SkillDto[] = [
+  { skillId: uuid('5', 1), name: 'Python', categoryId: IT },
+  { skillId: uuid('5', 2), name: 'C#', categoryId: IT },
+  { skillId: uuid('5', 3), name: '.NET', categoryId: IT },
+  { skillId: uuid('5', 4), name: 'Java', categoryId: IT },
+  { skillId: uuid('5', 5), name: 'Docker', categoryId: IT },
+  { skillId: uuid('5', 6), name: 'SQL', categoryId: IT },
+  { skillId: uuid('5', 7), name: 'Excel', categoryId: IT },
+  { skillId: uuid('5', 8), name: 'Power BI', categoryId: IT },
+  { skillId: uuid('5', 9), name: 'SEO', categoryId: MARKETING },
+  { skillId: uuid('5', 10), name: 'Analiza', categoryId: MARKETING },
+  { skillId: uuid('5', 11), name: 'CRM', categoryId: SALES },
+];
+
+const skill = (name: string) => {
+  const s = MOCK_SKILLS.find((x) => x.name === name)!;
+  return { skillId: s.skillId, name: s.name };
+};
+
+// ---- Oferty ----
+/** Rubryka w stylu RubrykaPrzyklad.png: kryteria z wagami (suma 100), poziomy 0-3. */
+function rubric(offerNo: number): RubricCriterionPreviewDto[] {
+  const criteria: [string, string, number][] = [
+    ['Poprawność działania', 'Czy rozwiązanie spełnia wymagania.', 40],
+    ['Wydajność', 'Jakość i efektywność rozwiązania.', 20],
+    ['Czytelność', 'Przejrzystość i uporządkowanie pracy.', 20],
+    ['Obsługa błędów', 'Przewidywanie i obsługa przypadków brzegowych.', 20],
+  ];
+  return criteria.map(([name, description, weight], i) => ({
+    criterionId: uuid('d', offerNo * 10 + i + 1),
+    name,
+    description,
+    weight,
+    sortOrder: i + 1,
+    levels: [
+      { levelNumber: 0, description: 'Brak realizacji' },
+      { levelNumber: 1, description: 'Spełnia część wymagań' },
+      { levelNumber: 2, description: 'Spełnia większość wymagań, drobne błędy' },
+      { levelNumber: 3, description: 'Spełnia wszystkie wymagania, w tym przypadki brzegowe' },
+    ],
+  }));
+}
+
+interface OfferSpec {
+  title: string;
+  position: string;
+  company: string;
+  city: string;
+  workMode: WorkMode;
+  workDimension: WorkDimension;
+  categoryId: string;
+  skills: string[];
+  taskTitle: string;
+  taskDescription: string;
+  minutes: number;
+  formats: FileFormat[];
+  limit: number | null;
+  count: number;
+}
+
+const SPECS: OfferSpec[] = [
+  { title: 'Junior .NET Developer', position: 'Młodszy specjalista', company: 'Softline', city: 'Warszawa', workMode: 'Hybrid', workDimension: 'PartTime', categoryId: IT, skills: ['C#', '.NET', 'SQL'], taskTitle: 'Sprawdź kod API', taskDescription: 'Przejrzyj fragment API w C# i wskaż błędy oraz poprawki.', minutes: 120, formats: ['pdf', 'zip'], limit: 30, count: 12 },
+  { title: 'Młodszy Analityk Danych', position: 'Analityk danych', company: 'DataPoint', city: 'Warszawa', workMode: 'Hybrid', workDimension: 'Internship', categoryId: IT, skills: ['Excel', 'Power BI', 'SQL'], taskTitle: 'Analiza danych sprzedażowych', taskDescription: 'Przygotuj analizę przykładowego zbioru danych sprzedażowych.', minutes: 120, formats: ['pdf', 'xlsx'], limit: 30, count: 12 },
+  { title: 'Python Developer (staż)', position: 'Stażysta', company: 'Pythonia', city: 'Kraków', workMode: 'Remote', workDimension: 'Internship', categoryId: IT, skills: ['Python', 'Docker'], taskTitle: 'Skrypt do przetwarzania CSV', taskDescription: 'Napisz skrypt, który czyści i agreguje plik CSV.', minutes: 90, formats: ['zip', 'txt'], limit: 20, count: 20 },
+  { title: 'Junior Java Developer', position: 'Młodszy programista', company: 'JavaWorks', city: 'Wrocław', workMode: 'OnSite', workDimension: 'FullTime', categoryId: IT, skills: ['Java', 'SQL'], taskTitle: 'Refaktoryzacja serwisu', taskDescription: 'Zrefaktoryzuj przykładowy serwis zgodnie z dobrymi praktykami.', minutes: 180, formats: ['zip', 'pdf'], limit: null, count: 4 },
+  { title: 'Junior SEO Copywriter', position: 'Copywriter', company: 'PikSEO', city: 'Warszawa', workMode: 'Remote', workDimension: 'PartTime', categoryId: MARKETING, skills: ['SEO', 'Analiza'], taskTitle: 'Przygotowanie mini strategii SEO', taskDescription: 'Przeanalizuj stronę internetową i zaproponuj trzy działania, które poprawią jej widoczność.', minutes: 120, formats: ['pdf', 'docx'], limit: 25, count: 7 },
+  { title: 'Specjalista ds. social media', position: 'Młodszy specjalista', company: 'BrandLab', city: 'Gdańsk', workMode: 'Hybrid', workDimension: 'FullTime', categoryId: MARKETING, skills: ['Analiza'], taskTitle: 'Plan postów na miesiąc', taskDescription: 'Zaplanuj kalendarz publikacji dla wskazanej marki.', minutes: 150, formats: ['pdf', 'pptx'], limit: 40, count: 15 },
+  { title: 'Asystent sprzedaży', position: 'Asystent', company: 'SalesPro', city: 'Poznań', workMode: 'OnSite', workDimension: 'PartTime', categoryId: SALES, skills: ['CRM', 'Excel'], taskTitle: 'Ofertowanie dla klienta B2B', taskDescription: 'Przygotuj ofertę handlową na podstawie krótkiego briefu.', minutes: 60, formats: ['pdf', 'docx'], limit: 15, count: 3 },
+  { title: 'Junior Data Engineer', position: 'Młodszy inżynier danych', company: 'DataPoint', city: 'Warszawa', workMode: 'Remote', workDimension: 'FullTime', categoryId: IT, skills: ['Python', 'SQL', 'Docker'], taskTitle: 'Zaprojektuj prosty pipeline', taskDescription: 'Opisz i zaimplementuj prosty pipeline ETL.', minutes: 180, formats: ['zip', 'pdf'], limit: 10, count: 4 },
+  { title: 'Praktykant QA', position: 'Tester', company: 'Softline', city: 'Warszawa', workMode: 'Hybrid', workDimension: 'Internship', categoryId: IT, skills: ['SQL', 'Excel'], taskTitle: 'Scenariusze testowe', taskDescription: 'Przygotuj scenariusze testowe dla formularza rejestracji.', minutes: 90, formats: ['pdf', 'xlsx', 'png'], limit: 50, count: 9 },
+];
+
+export const MOCK_OFFERS: OfferDto[] = SPECS.map((s, i) => {
+  const n = i + 1;
+  const category = MOCK_CATEGORIES.find((c) => c.categoryId === s.categoryId)!;
+  const offer: OfferDto = {
+    offerId: uuid('5', 100 + n),
+    title: s.title,
+    description: `Oferta dla osób zaczynających karierę: ${s.position.toLowerCase()} w firmie ${s.company}.`,
+    position: s.position,
+    city: s.city,
+    workMode: s.workMode,
+    workDimension: s.workDimension,
+    status: 'Open',
+    applicationLimit: s.limit,
+    applicationsCount: s.count,
+    applicationLimitReached: s.limit !== null && s.count >= s.limit,
+    // Najnowsze oferty mają mniejszy numer (domyślne sortowanie: najnowsze na początku).
+    createdAt: new Date(Date.UTC(2026, 11, 10 - i, 9, 0, 0)).toISOString(),
+    employer: { companyName: s.company },
+    category: { categoryId: category.categoryId, name: category.name },
+    taskPreview: {
+      taskId: uuid('7', n),
+      title: s.taskTitle,
+      preliminaryDescription: s.taskDescription,
+      timeLimitMinutes: s.minutes,
+      deadline: '2026-12-20T23:59:00Z',
+      responseFormat: s.formats,
+      maxFileSizeBytes: 10 * 1024 * 1024,
+      maxFiles: 3,
+      passThreshold: 60,
+      skills: s.skills.map(skill),
+      rubricPreview: rubric(n),
+    },
+  };
+  return offer;
+});
+
+// ---- Zapytania ----
+/** Odwzorowuje filtrowanie i paginację z GET /api/offers (zwraca tylko oferty Open). */
+export function queryOffers(params: HttpParams, source: OfferDto[] = MOCK_OFFERS): PagedResult<OfferDto> {
+  const search = (params.get('search') ?? '').trim().toLowerCase();
+  const city = (params.get('city') ?? '').trim().toLowerCase();
+  const workMode = params.get('workMode');
+  const workDimension = params.get('workDimension');
+  const categoryId = params.get('categoryId');
+  const skillIds = (params.get('skillIds') ?? '').split(',').filter(Boolean);
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number(params.get('pageSize')) || 20));
+
+  const filtered = source
+    .filter((o) => o.status === 'Open')
+    .filter((o) => !search || [o.title, o.description, o.position].some((t) => t.toLowerCase().includes(search)))
+    .filter((o) => !city || o.city.toLowerCase().includes(city))
+    .filter((o) => !workMode || o.workMode === workMode)
+    .filter((o) => !workDimension || o.workDimension === workDimension)
+    .filter((o) => !categoryId || o.category?.categoryId === categoryId)
+    // Oferta musi wymagać wszystkich wskazanych umiejętności.
+    .filter((o) => skillIds.every((id) => o.taskPreview?.skills.some((s) => s.skillId === id)))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  return {
+    items: filtered.slice((page - 1) * pageSize, page * pageSize),
+    page,
+    pageSize,
+    totalCount: filtered.length,
+  };
+}

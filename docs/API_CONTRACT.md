@@ -1,7 +1,8 @@
 # API Contract --- Platforma rekrutacyjna oparta na zadaniach
 
-> Wersja: 1.0\
-> Status: propozycja bazowa do implementacji MVP\
+> Wersja: 1.1\
+> Status: propozycja bazowa do implementacji MVP (uwzględnia decyzje MVP
+> frontend/backend, zob. sekcja 17 "Zmiany w 1.1")\
 > Backend: ASP.NET Core Web API\
 > Baza danych: PostgreSQL\
 > Źródło wymagań: `UserFlow.md`
@@ -11,33 +12,67 @@
 -   Base path: `/api`.
 -   Format danych: JSON (`application/json`), poza wysyłaniem plików
     (`multipart/form-data`).
+-   Nazwy pól w JSON: `camelCase`. Nazwy enumów w JSON: stringi
+    zapisane tak, jak w tabeli poniżej.
 -   Identyfikatory: UUID.
 -   Daty: ISO 8601 w UTC, np. `2026-12-11T11:30:00Z`.
--   Uwierzytelnianie: Microsoft identity provider; API przyjmuje i
-    weryfikuje token Bearer.
--   Autoryzacja: role/typ profilu `Student`, `Employer`, `Admin` oraz
-    kontrola własności zasobów.
--   Błędy walidacji zwracaj jako `400` z czytelnymi polami i
-    komunikatami.
+-   Uwierzytelnianie: wyłącznie Microsoft identity provider; API
+    przyjmuje i weryfikuje token Bearer. Brak własnej rejestracji z
+    hasłem i resetowania hasła.
+-   Autoryzacja: typ profilu `Student`, `Employer` oraz kontrola
+    własności zasobów.
+-   Błędy: format z sekcji 14. Błędy walidacji zwracaj jako `400` z
+    polami i komunikatami.
 -   Nie ufaj identyfikatorom właściciela przesyłanym przez klienta.
     `StudentId`, `EmployerId` i `EvaluatorId` ustalaj z zalogowanego
     użytkownika.
--   Listy powinny obsługiwać paginację: `page` (domyślnie 1), `pageSize`
-    (domyślnie 20, maksymalnie 100).
+-   Wszystkie czasy i flagi związane z czasem (`startedAt`, `endsAt`,
+    `submittedAt`, `isLate`) wylicza serwer i są one jedynym źródłem
+    prawdy. Frontend używa ich wyłącznie do prezentacji (np. licznik
+    czasu).
+-   Listy z paginacją zwracają `PagedResult<T>`:
+    `{ "items": [], "page": 1, "pageSize": 20, "totalCount": 0 }`.
+    Parametry: `page` (domyślnie 1), `pageSize` (domyślnie 20,
+    maksymalnie 100).
 -   Domyślne sortowanie ofert: najnowsze na początku.
+
+### Wartości enumów
+
+| Enum                | Wartości                                                                  |
+|---------------------|---------------------------------------------------------------------------|
+| `OfferStatus`       | `Draft`, `Open`, `Closed`                                                 |
+| `ApplicationStatus` | `NotStarted`, `InProgress`, `SubmittedForReview`, `ProcessFinished`       |
+| `WorkMode`          | `Remote`, `Hybrid`, `OnSite`                                              |
+| `WorkDimension`     | `FullTime`, `PartTime`, `Internship`                                      |
+| `ProfileType`       | `Student`, `Employer` (lub `null`, gdy użytkownik nie ma jeszcze profilu) |
+| Format pliku        | `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `zip`, `txt`                 |
+
+Status `UnderReview` nie występuje w MVP. Zakładka pracodawcy „Do
+oceny" to aplikacje ze statusem `SubmittedForReview`.
+
+### Stałe MVP
+
+-   Maksymalna liczba plików w zgłoszeniu: **3**.
+-   Domyślny limit rozmiaru **jednego** pliku: **10 MB**
+    (`10485760` bajtów); konkretne zadanie może go zmniejszyć
+    (`maxFileSizeBytes`).
+-   Rubryka: dokładnie 4 poziomy (0--3) w każdym kryterium.
 
 ## 2. Uwierzytelnianie i użytkownik
 
 ### `GET /api/users/me`
 
-Zwraca aktualnie zalogowanego użytkownika i typ profilu.
+Zwraca aktualnie zalogowanego użytkownika. **Przy pierwszym wywołaniu
+backend tworzy konto `USER`** na podstawie danych z tokena Microsoft.
+Użytkownik wybiera rolę przy uzupełnianiu profilu (pierwsze
+`PUT /api/students/me` albo `PUT /api/employers/me`).
 
 **200**
 
 ``` json
 {
-  "userId": "uuid",
-  "email": "student@example.com",
+  "userId": "0b8f6a40-3d1e-4a53-9c1e-1f1b6c7a0001",
+  "email": "jan.kowalski@example.com",
   "firstName": "Jan",
   "lastName": "Kowalski",
   "profileType": "Student",
@@ -45,30 +80,83 @@ Zwraca aktualnie zalogowanego użytkownika i typ profilu.
 }
 ```
 
+-   `profileType`: `"Student"`, `"Employer"` albo `null` (nowe konto bez
+    profilu).
+-   `profileCompleted`: dla studenta `true`, gdy profil istnieje i
+    `termsAcceptedAt` jest ustawione; dla pracodawcy `true`, gdy profil
+    firmy istnieje; dla `profileType = null` zawsze `false`.
+
 ### `GET /api/students/me`
 
-Pobiera profil studenta.
+Pobiera profil studenta. Gdy użytkownik nie ma profilu studenta:
+`404 NOT_FOUND`.
+
+**200** (`StudentProfileDto`)
+
+``` json
+{
+  "userId": "0b8f6a40-3d1e-4a53-9c1e-1f1b6c7a0001",
+  "email": "jan.kowalski@example.com",
+  "firstName": "Jan",
+  "lastName": "Kowalski",
+  "university": "Politechnika Warszawska",
+  "fieldOfStudy": "Informatyka",
+  "termsAcceptedAt": "2026-12-11T11:20:00Z"
+}
+```
 
 ### `PUT /api/students/me`
 
-Tworzy lub aktualizuje własny profil studenta.
+Tworzy lub aktualizuje własny profil studenta. Pierwsze wywołanie
+ustawia typ profilu użytkownika na `Student`.
 
 **Request**
 
 ``` json
 {
+  "firstName": "Jan",
+  "lastName": "Kowalski",
   "university": "Politechnika Warszawska",
-  "fieldOfStudy": "Informatyka"
+  "fieldOfStudy": "Informatyka",
+  "termsAccepted": true
 }
 ```
+
+-   `firstName`, `lastName` --- wymagane.
+-   `university`, `fieldOfStudy` --- opcjonalne.
+-   `termsAccepted` --- wymagane `true` przy tworzeniu profilu; `false`
+    daje `400 VALIDATION_ERROR`. Backend zapisuje `termsAcceptedAt`
+    (czas serwera) przy pierwszej akceptacji.
+-   Gdy użytkownik ma już profil pracodawcy:
+    `409 PROFILE_TYPE_CONFLICT`.
+
+**200** --- `StudentProfileDto` jak wyżej.
 
 ### `GET /api/employers/me`
 
 Pobiera profil pracodawcy wraz z informacją o zatwierdzeniu konta.
+Gdy brak profilu: `404 NOT_FOUND`.
+
+**200** (`EmployerProfileDto`)
+
+``` json
+{
+  "userId": "0b8f6a40-3d1e-4a53-9c1e-1f1b6c7a0002",
+  "email": "anna.nowak@example.com",
+  "companyName": "Example Sp. z o.o.",
+  "companyDescription": "Opis firmy",
+  "industry": "IT",
+  "recruiterFirstName": "Anna",
+  "recruiterLastName": "Nowak",
+  "isApproved": true
+}
+```
 
 ### `PUT /api/employers/me`
 
-Tworzy lub aktualizuje własny profil pracodawcy.
+Tworzy lub aktualizuje własny profil pracodawcy. Pierwsze wywołanie
+ustawia typ profilu użytkownika na `Employer`. Gdy użytkownik ma już
+profil studenta: `409 PROFILE_TYPE_CONFLICT`.
 
 **Request**
 
@@ -82,66 +170,145 @@ Tworzy lub aktualizuje własny profil pracodawcy.
 }
 ```
 
+**200** --- `EmployerProfileDto`. Pole `isApproved` jest tylko do
+odczytu (w MVP ustawiane ręcznie w bazie).
+
 Publikowanie ofert jest dostępne dopiero po zatwierdzeniu konta
 pracodawcy.
 
 ## 3. Oferty
 
+### `OfferDto`
+
+Wspólny kształt oferty zwracany przez `GET /api/offers` (element listy)
+i `GET /api/offers/{offerId}`. Oferta ma dokładnie jedno zadanie
+(`taskPreview`).
+
+``` json
+{
+  "offerId": "5d1c0a62-0000-4000-8000-000000000001",
+  "title": "Młodszy Analityk Danych",
+  "description": "Opis oferty",
+  "position": "Analityk danych",
+  "city": "Warszawa",
+  "workMode": "Hybrid",
+  "workDimension": "Internship",
+  "status": "Open",
+  "applicationLimit": 30,
+  "applicationsCount": 12,
+  "applicationLimitReached": false,
+  "createdAt": "2026-12-01T09:00:00Z",
+  "employer": {
+    "companyName": "Example Sp. z o.o."
+  },
+  "category": {
+    "categoryId": "c0000000-0000-4000-8000-000000000001",
+    "name": "IT"
+  },
+  "taskPreview": {
+    "taskId": "7a2b0c11-0000-4000-8000-000000000001",
+    "title": "Analiza danych sprzedażowych",
+    "preliminaryDescription": "Krótki opis zadania",
+    "timeLimitMinutes": 120,
+    "deadline": "2026-12-20T23:59:00Z",
+    "responseFormat": ["pdf", "xlsx"],
+    "maxFileSizeBytes": 10485760,
+    "maxFiles": 3,
+    "passThreshold": 60,
+    "skills": [
+      { "skillId": "50000000-0000-4000-8000-000000000001", "name": "Excel" },
+      { "skillId": "50000000-0000-4000-8000-000000000002", "name": "Power BI" }
+    ],
+    "rubricPreview": [
+      {
+        "criterionId": "d0000000-0000-4000-8000-000000000001",
+        "name": "Poprawność analizy",
+        "description": "Zakres kryterium",
+        "weight": 40,
+        "sortOrder": 1,
+        "levels": [
+          { "levelNumber": 0, "description": "Brak realizacji" },
+          { "levelNumber": 1, "description": "Częściowa realizacja" },
+          { "levelNumber": 2, "description": "Poprawna realizacja" },
+          { "levelNumber": 3, "description": "Bardzo dobra realizacja" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Uwagi:
+
+-   `taskPreview` **nigdy** nie zawiera `detailedDescription`.
+-   `taskPreview` jest `null`, jeśli oferta (np. `Draft`) nie ma jeszcze
+    zadania; oferty publiczne zawsze mają zadanie.
+-   `applicationLimitReached` = `applicationLimit != null` oraz
+    `applicationsCount >= applicationLimit` (wylicza backend).
+-   `employer.companyName` pochodzi z profilu pracodawcy. Logo firmy nie
+    jest częścią MVP.
+-   `rubricPreview` to widok dla studenta: kryteria, wagi i opisy
+    poziomów (bez punktów, wynik wynika ze wzoru z sekcji 9).
+
 ### `GET /api/offers`
 
-Lista opublikowanych ofert dla studentów. Endpoint obsługuje filtrowanie
-i paginację.
+Lista opublikowanych ofert (`status = Open`) dla studentów i
+niezalogowanych. Obsługuje filtrowanie i paginację. Oferty z osiągniętym
+limitem zgłoszeń są zwracane (z `applicationLimitReached: true`).
 
-**Query params** - `search` --- tekst wyszukiwany w tytule, opisie lub
-stanowisku. - `city` --- miasto. - `workMode` --- `Remote`, `Hybrid`,
-`OnSite`. - `workDimension` --- `FullTime`, `PartTime`, `Internship`. -
-`categoryId` --- UUID kategorii. - `skillIds` --- lista UUID, np.
-`skillIds=id1,id2`. - `page`, `pageSize`.
+**Query params**
 
-**200**
+-   `search` --- tekst wyszukiwany w tytule, opisie lub stanowisku.
+-   `city` --- miasto.
+-   `workMode` --- `Remote`, `Hybrid`, `OnSite`.
+-   `workDimension` --- `FullTime`, `PartTime`, `Internship`.
+-   `categoryId` --- UUID kategorii.
+-   `skillIds` --- lista UUID, np. `skillIds=id1,id2`.
+-   `page`, `pageSize`.
+
+**200** --- `PagedResult<OfferDto>`
+
+``` json
+{
+  "items": [ { "offerId": "5d1c0a62-0000-4000-8000-000000000001", "...": "OfferDto jak wyżej" } ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1
+}
+```
+
+### `GET /api/offers/{offerId}`
+
+Szczegóły pojedynczej oferty: ten sam kształt `OfferDto`. Dla
+niezalogowanego użytkownika i studenta zwraca wyłącznie oferty `Open`
+(inaczej `404 NOT_FOUND`) oraz podgląd zadania bez `detailedDescription`.
+Pracodawca-właściciel może pobrać także własną ofertę `Draft`/`Closed`.
+
+### `GET /api/employers/me/offers`
+
+Lista ofert zalogowanego pracodawcy we wszystkich statusach (`Draft`,
+`Open`, `Closed`), np. do wyboru oferty przy tworzeniu zadania i do
+sekcji „Twoje zadania" w panelu. Parametry: `status` (opcjonalnie),
+`page`, `pageSize`.
+
+**200** --- `PagedResult<EmployerOfferDto>`
 
 ``` json
 {
   "items": [
     {
-      "offerId": "uuid",
+      "offerId": "5d1c0a62-0000-4000-8000-000000000001",
       "title": "Młodszy Analityk Danych",
-      "description": "Opis oferty",
-      "position": "Analityk danych",
-      "city": "Warszawa",
-      "workMode": "Hybrid",
-      "workDimension": "Internship",
       "status": "Open",
       "applicationLimit": 30,
       "applicationsCount": 12,
-      "applicationLimitReached": false,
-      "category": {
-        "categoryId": "uuid",
-        "name": "IT"
-      },
-      "taskPreview": {
-        "taskId": "uuid",
+      "toReviewCount": 3,
+      "createdAt": "2026-12-01T09:00:00Z",
+      "updatedAt": "2026-12-05T10:00:00Z",
+      "task": {
+        "taskId": "7a2b0c11-0000-4000-8000-000000000001",
         "title": "Analiza danych sprzedażowych",
-        "preliminaryDescription": "Krótki opis zadania",
-        "timeLimitMinutes": 120,
-        "deadline": "2026-12-20T23:59:00Z",
-        "responseFormat": ["pdf", "xlsx"],
-        "maxFileSizeBytes": 10485760,
-        "skills": ["Excel", "Power BI"],
-        "rubricPreview": [
-          {
-            "criterionId": "uuid",
-            "name": "Poprawność analizy",
-            "description": "Zakres kryterium",
-            "weight": 40,
-            "levels": [
-              { "levelNumber": 0, "description": "Brak realizacji" },
-              { "levelNumber": 1, "description": "Częściowa realizacja" },
-              { "levelNumber": 2, "description": "Poprawna realizacja" },
-              { "levelNumber": 3, "description": "Bardzo dobra realizacja" }
-            ]
-          }
-        ]
+        "deadline": "2026-12-20T23:59:00Z"
       }
     }
   ],
@@ -151,15 +318,13 @@ stanowisku. - `city` --- miasto. - `workMode` --- `Remote`, `Hybrid`,
 }
 ```
 
-### `GET /api/offers/{offerId}`
-
-Szczegóły pojedynczej oferty. Dla niezalogowanego użytkownika i studenta
-zwraca wyłącznie publiczne dane oraz podgląd zadania. Nie zwraca
-`DetailedDescription`.
+`task` jest `null`, jeśli oferta nie ma jeszcze zadania.
+`toReviewCount` to liczba aplikacji ze statusem `SubmittedForReview`.
 
 ### `POST /api/offers`
 
 Tworzy ofertę w statusie `Draft`. Tylko zatwierdzony pracodawca.
+Limit zgłoszeń (`applicationLimit`) jest polem oferty.
 
 **Request**
 
@@ -172,14 +337,16 @@ Tworzy ofertę w statusie `Draft`. Tylko zatwierdzony pracodawca.
   "workMode": "Hybrid",
   "workDimension": "Internship",
   "applicationLimit": 30,
-  "categoryId": "uuid"
+  "categoryId": "c0000000-0000-4000-8000-000000000001"
 }
 ```
 
+**201** --- `OfferDto`.
+
 ### `PUT /api/offers/{offerId}`
 
-Aktualizuje własną ofertę. Po pojawieniu się aplikacji zmiany wpływające
-na warunki zadania powinny być ograniczone.
+Aktualizuje własną ofertę (te same pola co `POST`). Po pojawieniu się
+aplikacji zmiany wpływające na warunki zadania powinny być ograniczone.
 
 ### `DELETE /api/offers/{offerId}`
 
@@ -189,12 +356,13 @@ usunięcia.
 
 ### `POST /api/offers/{offerId}/publish`
 
-Publikuje ofertę wraz z przypisanym zadaniem. Wymaga kompletnego
-zadania, rubryki i zatwierdzonego konta pracodawcy.
+Publikuje ofertę wraz z przypisanym zadaniem (`Draft` → `Open`). Wymaga
+kompletnego zadania, rubryki (sekcja 8) i zatwierdzonego konta
+pracodawcy. Brak moderacji w MVP.
 
 ### `POST /api/offers/{offerId}/close`
 
-Zamyka ofertę. Nie usuwa istniejących aplikacji.
+Zamyka ofertę (`Closed`). Nie usuwa istniejących aplikacji.
 
 ## 4. Zadanie
 
@@ -203,9 +371,9 @@ unikalne.
 
 ### `GET /api/offers/{offerId}/task`
 
-Pobiera zadanie w wersji podglądowej: tytuł, opis wstępny, limit czasu,
-termin, format odpowiedzi, wymagane umiejętności i rubrykę. Nie zwraca
-szczegółowej treści zadania.
+Pobiera zadanie w wersji podglądowej (`taskPreview` z sekcji 3):
+tytuł, opis wstępny, limit czasu, termin, format odpowiedzi, wymagane
+umiejętności i rubrykę. Nie zwraca szczegółowej treści zadania.
 
 ### `POST /api/offers/{offerId}/task`
 
@@ -223,70 +391,171 @@ Tworzy zadanie dla oferty, która jeszcze go nie ma.
   "deadline": "2026-12-20T23:59:00Z",
   "responseFormat": ["pdf", "xlsx"],
   "maxFileSizeBytes": 10485760,
-  "skillIds": ["uuid"],
+  "skillIds": ["50000000-0000-4000-8000-000000000001"],
   "requiredLevels": [
-    { "skillId": "uuid", "requiredLevel": 1 }
+    { "skillId": "50000000-0000-4000-8000-000000000001", "requiredLevel": 1 }
   ]
 }
 ```
 
+-   `responseFormat` --- niepusta lista formatów z listy dozwolonych
+    (sekcja 1). Dotyczy plików; link i odpowiedź tekstowa są zawsze
+    dozwolone.
+-   `maxFileSizeBytes` --- limit **jednego** pliku, od 1 do 10485760;
+    domyślnie 10485760.
+-   Liczba plików (3) jest stałą platformy.
+-   Gdy oferta ma już zadanie: `409 TASK_ALREADY_EXISTS`.
+
+**201** --- `TaskPreviewDto` (kształt `taskPreview` z sekcji 3); dla
+właściciela dodatkowo pole `detailedDescription`.
+
 ### `GET /api/tasks/{taskId}`
 
-Zwraca wyłącznie dane dostępne przed rozpoczęciem zadania. Szczegóły
-zadania nie mogą być ujawniane przez ten endpoint.
+Zwraca wyłącznie dane dostępne przed rozpoczęciem zadania
+(`TaskPreviewDto`). Szczegółowa treść zadania nie jest ujawniana przez
+ten endpoint (poza odpowiedzią dla właściciela-pracodawcy).
 
 ### `PUT /api/tasks/{taskId}`
 
-Aktualizuje zadanie należące do pracodawcy. Edycja po opublikowaniu
-powinna być zablokowana, jeśli istnieją aplikacje, lub obsłużona przez
-wersjonowanie.
+Aktualizuje zadanie należące do pracodawcy (te same pola co `POST`).
+Edycja po opublikowaniu jest zablokowana, jeśli istnieją aplikacje
+(`409 INVALID_APPLICATION_STATE`).
 
-### Szablony zadań --- opcjonalnie
+### Szablony zadań --- po MVP
 
--   `GET /api/task-templates` --- lista przygotowanych szablonów.
--   `GET /api/task-templates/{templateId}` --- szczegóły szablonu.
--   Szablon może wypełniać pola zadania i kryteria rubryki. Na start
-    szablony mogą być danymi seed, bez osobnego panelu zarządzania.
+-   `GET /api/task-templates`, `GET /api/task-templates/{templateId}` ---
+    opcjonalne; nie są częścią pierwszego przepływu. Na start szablony
+    mogą być danymi seed.
 
 ## 5. Aplikacje i rozpoczęcie zadania
+
+Aplikowanie to dwa kroki: `POST /api/tasks/{taskId}/applications`
+(„Aplikuj"), następnie ekran „Zanim zaczniesz", a po jego zatwierdzeniu
+`POST /api/applications/{applicationId}/start` („Rozpocznij").
+
+Status aplikacji studenta względem zadania frontend ustala na podstawie
+`GET /api/applications/me` (porównanie `taskId`). Nie ma osobnego
+endpointu „czy już aplikowałem".
+
+### `ApplicationSummaryDto`
+
+``` json
+{
+  "applicationId": "a0000000-0000-4000-8000-000000000001",
+  "taskId": "7a2b0c11-0000-4000-8000-000000000001",
+  "taskTitle": "Analiza danych sprzedażowych",
+  "offerId": "5d1c0a62-0000-4000-8000-000000000001",
+  "offerTitle": "Młodszy Analityk Danych",
+  "companyName": "Example Sp. z o.o.",
+  "status": "ProcessFinished",
+  "appliedAt": "2026-12-11T11:30:00Z",
+  "startedAt": "2026-12-11T11:35:00Z",
+  "endsAt": "2026-12-11T13:35:00Z",
+  "submittedAt": "2026-12-11T13:20:00Z",
+  "isLate": false,
+  "submissionId": "b0000000-0000-4000-8000-000000000001",
+  "invitedToNextStage": true,
+  "evaluation": {
+    "percentageResult": 60.0,
+    "isPassed": true
+  }
+}
+```
+
+-   `startedAt`, `endsAt`: `null` przed startem (`NotStarted`).
+-   `submittedAt`, `isLate`, `submissionId`: `null` przed wysłaniem.
+-   `evaluation`: `null` do czasu wystawienia oceny.
+-   `invitedToNextStage`: `false` do czasu decyzji pracodawcy.
 
 ### `POST /api/tasks/{taskId}/applications`
 
 Student aplikuje na zadanie. Backend sprawdza, czy oferta jest otwarta,
-limit nie został osiągnięty i student nie aplikował wcześniej.
+limit nie został osiągnięty i student nie aplikował wcześniej. Wymaga
+profilu studenta z zaakceptowanymi zgodami.
 
 **Request:** pusty body.
 
-**201**
+**201** --- `ApplicationSummaryDto` (status `NotStarted`, pozostałe pola
+czasowe `null`).
 
 ``` json
 {
-  "applicationId": "uuid",
-  "taskId": "uuid",
+  "applicationId": "a0000000-0000-4000-8000-000000000001",
+  "taskId": "7a2b0c11-0000-4000-8000-000000000001",
+  "taskTitle": "Analiza danych sprzedażowych",
+  "offerId": "5d1c0a62-0000-4000-8000-000000000001",
+  "offerTitle": "Młodszy Analityk Danych",
+  "companyName": "Example Sp. z o.o.",
   "status": "NotStarted",
-  "appliedAt": "2026-12-11T11:30:00Z"
+  "appliedAt": "2026-12-11T11:30:00Z",
+  "startedAt": null,
+  "endsAt": null,
+  "submittedAt": null,
+  "isLate": null,
+  "submissionId": null,
+  "invitedToNextStage": false,
+  "evaluation": null
 }
 ```
 
-Jeśli limit został osiągnięty, zwróć `409 Conflict` z kodem
-`APPLICATION_LIMIT_REACHED`. Jeśli student już aplikował, zwróć
-`409 Conflict` z kodem `ALREADY_APPLIED`.
+Błędy: `409 APPLICATION_LIMIT_REACHED`, `409 ALREADY_APPLIED`,
+`404 NOT_FOUND` (zadanie nie istnieje lub oferta nie jest `Open`),
+`403 FORBIDDEN` (profil nie jest kompletny albo użytkownik nie jest
+studentem).
 
 ### `GET /api/applications/me`
 
-Lista aplikacji aktualnego studenta wraz ze statusem, ofertą, terminami
-i informacją o ocenie, jeśli jest dostępna.
+Lista aplikacji aktualnego studenta (`PagedResult<ApplicationSummaryDto>`,
+sortowanie: `appliedAt` malejąco). To źródło prawdy dla ekranów
+„Moje rekrutacje" i dla stanu przycisku na ekranie zadania.
 
 ### `GET /api/applications/{applicationId}`
 
 Szczegóły aplikacji. Dostęp dla właściciela-studenta i pracodawcy
-będącego właścicielem oferty. Szczegółowa treść zadania jest zwracana
-studentowi dopiero po rozpoczęciu aplikacji.
+będącego właścicielem oferty.
+
+**200** (`ApplicationDetailDto` = `ApplicationSummaryDto` + dane zadania)
+
+``` json
+{
+  "applicationId": "a0000000-0000-4000-8000-000000000001",
+  "taskId": "7a2b0c11-0000-4000-8000-000000000001",
+  "taskTitle": "Analiza danych sprzedażowych",
+  "offerId": "5d1c0a62-0000-4000-8000-000000000001",
+  "offerTitle": "Młodszy Analityk Danych",
+  "companyName": "Example Sp. z o.o.",
+  "status": "InProgress",
+  "appliedAt": "2026-12-11T11:30:00Z",
+  "startedAt": "2026-12-11T11:35:00Z",
+  "endsAt": "2026-12-11T13:35:00Z",
+  "submittedAt": null,
+  "isLate": null,
+  "submissionId": null,
+  "invitedToNextStage": false,
+  "evaluation": null,
+  "task": {
+    "preliminaryDescription": "Przygotuj analizę przykładowego zbioru danych.",
+    "timeLimitMinutes": 120,
+    "deadline": "2026-12-20T23:59:00Z",
+    "responseFormat": ["pdf", "xlsx"],
+    "maxFileSizeBytes": 10485760,
+    "maxFiles": 3,
+    "passThreshold": 60
+  },
+  "detailedDescription": "Pełna treść zadania..."
+}
+```
+
+**`detailedDescription` jest `null` (lub pominięte), dopóki aplikacja ma
+status `NotStarted`.** Backend zwraca ją studentowi dopiero po
+`POST .../start`. `endsAt` pozwala odtworzyć licznik czasu po
+odświeżeniu strony.
 
 ### `POST /api/applications/{applicationId}/start`
 
 Rozpoczyna zadanie. Dozwolone tylko dla właściciela aplikacji i tylko
-raz.
+raz (status `NotStarted` → `InProgress`). W innym statusie:
+`409 INVALID_APPLICATION_STATE`.
 
 **Request:** pusty body.
 
@@ -294,7 +563,7 @@ raz.
 
 ``` json
 {
-  "applicationId": "uuid",
+  "applicationId": "a0000000-0000-4000-8000-000000000001",
   "status": "InProgress",
   "startedAt": "2026-12-11T11:35:00Z",
   "endsAt": "2026-12-11T13:35:00Z",
@@ -302,66 +571,197 @@ raz.
 }
 ```
 
-`endsAt` oblicza backend jako `StartedAt + TimeLimitMinutes`.
+`endsAt` oblicza backend (patrz „Otwarte decyzje" w sekcji 16).
 Frontendowy timer służy wyłącznie do prezentacji. Backend nie może
 polegać na zegarze przeglądarki.
 
 ## 6. Zgłoszenie i pliki
 
+Zgłoszenie składa się z: odpowiedzi tekstowej (`description`), linku
+(`link`) i do 3 plików (`files`). **Wymagane jest co najmniej jedno z
+tych trzech.**
+
 ### `POST /api/applications/{applicationId}/submission`
 
 Wysyła finalne zgłoszenie wraz z plikami. Jeden request kończy pracę nad
-zadaniem. Endpoint przyjmuje `multipart/form-data`.
+zadaniem; po wysłaniu nie ma edycji ani usuwania/dodawania załączników
+(brak endpointów `PUT`/`DELETE`). Endpoint przyjmuje
+`multipart/form-data`.
 
-Pola formularza: - `description` --- opcjonalny opis zgłoszenia. -
-`files` --- jeden lub więcej plików zgodnych z formatami i limitami
-zadania.
+Pola formularza:
 
-Backend: 1. Weryfikuje właściciela aplikacji i status `InProgress`. 2.
-Sprawdza dozwolone formaty, rzeczywisty typ pliku i rozmiar. 3. Zapisuje
-pliki w prywatnym storage. 4. Zapisuje `SubmittedAt` według zegara
-serwera. 5. Wylicza `IsLate` na podstawie limitu czasu i terminu
-zadania. 6. Zmienia status aplikacji na `SubmittedForReview`. 7. Blokuje
-dalszą edycję i dodawanie/usuwanie plików.
+-   `description` --- opcjonalna odpowiedź tekstowa (maks. 10000 znaków).
+-   `link` --- opcjonalny adres URL (`http`/`https`, maks. 2000 znaków).
+-   `files` --- od 0 do 3 plików (powtarzane pole `files`); każdy plik
+    musi mieć dozwolony format (`Task.responseFormat`) i rozmiar do
+    `maxFileSizeBytes` (domyślnie 10 MB).
+
+Backend:
+
+1.  Weryfikuje właściciela aplikacji i status `InProgress`.
+2.  Sprawdza, że przesłano co najmniej jedno z: `description`, `link`,
+    plik.
+3.  Sprawdza liczbę plików (maks. 3), dozwolone formaty, rzeczywisty typ
+    pliku i rozmiar każdego pliku.
+4.  Zapisuje pliki w prywatnym storage.
+5.  Zapisuje `SubmittedAt` według zegara serwera.
+6.  Wylicza `IsLate` (patrz sekcja 16).
+7.  Zmienia status aplikacji na `SubmittedForReview`.
+8.  Blokuje dalszą edycję.
 
 Wysłanie po upływie limitu czasu jest dozwolone, ale zgłoszenie
-otrzymuje flagę spóźnienia.
+otrzymuje flagę `isLate: true`.
 
-**201**
+**201** (`SubmissionDto`)
 
 ``` json
 {
-  "submissionId": "uuid",
-  "applicationId": "uuid",
+  "submissionId": "b0000000-0000-4000-8000-000000000001",
+  "applicationId": "a0000000-0000-4000-8000-000000000001",
+  "description": "Krótki opis rozwiązania.",
+  "link": "https://example.com/moje-rozwiazanie",
   "submittedAt": "2026-12-11T13:42:00Z",
   "isLate": true,
   "status": "SubmittedForReview",
   "attachments": [
     {
-      "attachmentId": "uuid",
+      "attachmentId": "f0000000-0000-4000-8000-000000000001",
       "fileName": "analiza.xlsx",
+      "contentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "fileSizeBytes": 204800
     }
   ]
 }
 ```
 
+Błędy:
+
+-   `400 VALIDATION_ERROR` --- zgłoszenie puste, więcej niż 3 pliki,
+    niepoprawny `link`, zbyt długi tekst.
+-   `413 FILE_TOO_LARGE` --- plik przekracza limit rozmiaru.
+-   `415 UNSUPPORTED_FILE_TYPE` --- niedozwolony format pliku.
+-   `409 SUBMISSION_ALREADY_EXISTS` --- zgłoszenie już wysłane.
+-   `409 INVALID_APPLICATION_STATE` --- status inny niż `InProgress`.
+
+W `details` błędów `413` i `415` backend zwraca nazwę pliku
+(`{ "fileName": "..." }`), aby frontend mógł wskazać problematyczny plik.
+
 ### `GET /api/applications/{applicationId}/submission`
 
-Pobiera zgłoszenie. Dostęp dla studenta będącego właścicielem aplikacji
-i pracodawcy będącego właścicielem oferty.
+Pobiera zgłoszenie (`SubmissionDto`). Dostęp dla studenta będącego
+właścicielem aplikacji i pracodawcy będącego właścicielem oferty.
+Brak zgłoszenia: `404 NOT_FOUND`.
 
 ### `GET /api/submissions/{submissionId}/attachments/{attachmentId}`
 
 Pobiera plik po sprawdzeniu uprawnień. Nie udostępniaj publicznych,
 nieautoryzowanych URL-i do plików.
 
-## 7. Rubryka oceny
+## 7. Kategorie i umiejętności
+
+### `GET /api/categories`
+
+**200** --- lista kategorii (bez paginacji).
+
+``` json
+{
+  "items": [
+    { "categoryId": "c0000000-0000-4000-8000-000000000001", "name": "IT", "description": "Technologie informacyjne" }
+  ]
+}
+```
+
+### `GET /api/skills`
+
+Lista umiejętności. Obsługuje `categoryId` i `search`. **200** (bez
+paginacji):
+
+``` json
+{
+  "items": [
+    {
+      "skillId": "50000000-0000-4000-8000-000000000001",
+      "name": "Excel",
+      "categoryId": "c0000000-0000-4000-8000-000000000001"
+    }
+  ]
+}
+```
+
+### Umiejętności studenta --- po pierwszym przepływie
+
+Endpointy zostają w kontrakcie, ale frontend nie implementuje ich w
+pierwszym przepływie (profil kompetencji jest na później).
+
+-   `GET /api/students/me/skills` --- zwraca umiejętności studenta z
+    rozróżnieniem na deklarowane i potwierdzone.
+
+``` json
+{
+  "items": [
+    {
+      "skillId": "50000000-0000-4000-8000-000000000003",
+      "name": "Python",
+      "category": "IT",
+      "declaredLevel": 1,
+      "confirmedLevel": 2,
+      "passedTasksCount": 3,
+      "averageScore": 78.5
+    }
+  ]
+}
+```
+
+-   `PUT /api/students/me/skills` --- aktualizuje wyłącznie deklarowane
+    umiejętności (`StudentSkill`) i poziomy deklarowane (0--3).
+    Poziom potwierdzony jest wyliczany przez backend z historii ocen;
+    nie ma endpointu pozwalającego ustawić `confirmedLevel`.
+
+``` json
+{
+  "items": [
+    { "skillId": "50000000-0000-4000-8000-000000000003", "declaredLevel": 1 }
+  ]
+}
+```
+
+## 8. Rubryka oceny
+
+Każde zadanie ma rubrykę: kryteria z wagami, a każde kryterium ma
+**dokładnie 4 poziomy** o numerach 0, 1, 2, 3 (0 = najniższy). Suma wag
+kryteriów musi wynosić 100.
 
 ### `GET /api/tasks/{taskId}/rubric`
 
 Zwraca kryteria, wagi i poziomy oceny. Student widzi podgląd przed
-aplikacją, a pracodawca może zobaczyć pełną konfigurację.
+aplikacją, a pracodawca pełną konfigurację (z `criterionLevelId`).
+
+**200**
+
+``` json
+{
+  "taskId": "7a2b0c11-0000-4000-8000-000000000001",
+  "criteria": [
+    {
+      "criterionId": "d0000000-0000-4000-8000-000000000001",
+      "name": "Poprawność działania",
+      "description": "Czy rozwiązanie spełnia wymagania.",
+      "weight": 40,
+      "sortOrder": 1,
+      "levels": [
+        { "criterionLevelId": "10000000-0000-4000-8000-000000000001", "levelNumber": 0, "description": "Nie spełnia głównych wymagań" },
+        { "criterionLevelId": "10000000-0000-4000-8000-000000000002", "levelNumber": 1, "description": "Spełnia część wymagań" },
+        { "criterionLevelId": "10000000-0000-4000-8000-000000000003", "levelNumber": 2, "description": "Spełnia większość wymagań, drobne błędy" },
+        { "criterionLevelId": "10000000-0000-4000-8000-000000000004", "levelNumber": 3, "description": "Spełnia wszystkie wymagania, w tym przypadki brzegowe" }
+      ]
+    }
+  ]
+}
+```
+
+`criterionLevelId` jest zwracane pracodawcy-właścicielowi i w
+odpowiedzi oceny; w podglądzie dla studenta (`rubricPreview`) nie jest
+wymagane.
 
 ### `PUT /api/tasks/{taskId}/rubric`
 
@@ -373,27 +773,52 @@ Tworzy lub aktualizuje rubrykę przed publikacją zadania.
 {
   "criteria": [
     {
-      "name": "Poprawność analizy",
-      "description": "Ocena poprawności wniosków i obliczeń.",
+      "name": "Poprawność działania",
+      "description": "Czy rozwiązanie spełnia wymagania.",
       "weight": 40,
       "sortOrder": 1,
       "levels": [
-        { "levelNumber": 0, "description": "Brak realizacji", "points": 0 },
-        { "levelNumber": 1, "description": "Częściowa realizacja", "points": 1 },
-        { "levelNumber": 2, "description": "Poprawna realizacja", "points": 2 },
-        { "levelNumber": 3, "description": "Bardzo dobra realizacja", "points": 3 }
+        { "levelNumber": 0, "description": "Nie spełnia głównych wymagań" },
+        { "levelNumber": 1, "description": "Spełnia część wymagań" },
+        { "levelNumber": 2, "description": "Spełnia większość wymagań, drobne błędy" },
+        { "levelNumber": 3, "description": "Spełnia wszystkie wymagania, w tym przypadki brzegowe" }
       ]
     }
   ]
 }
 ```
 
-Suma wag kryteriów musi wynosić 100 (albo backend musi stosować jedną,
-jasno określoną normalizację). Po opublikowaniu zadania rubryka nie
-powinna być zmieniana, jeśli mogłoby to wpłynąć na aplikacje już
-rozpoczęte.
+Walidacja (`400 VALIDATION_ERROR`): co najmniej jedno kryterium; każde
+kryterium ma dokładnie 4 poziomy o numerach 0, 1, 2, 3; suma wag równa
+100. Po opublikowaniu zadania rubryka jest zablokowana, jeśli istnieją
+aplikacje (`409 INVALID_APPLICATION_STATE`).
 
-## 8. Ocena zgłoszenia
+## 9. Ocena zgłoszenia
+
+### Wzór wyniku
+
+Backend oblicza wynik z poziomów i wag (frontend go nie liczy):
+
+```
+wynik % = suma po kryteriach ( waga_i * poziom_i / 3 )
+```
+
+gdzie suma wag wynosi 100, a `poziom_i` to wybrany `levelNumber`
+(0--3). Wynik jest zaokrąglany do 2 miejsc po przecinku.
+`isPassed = wynik >= passThreshold`. `contribution` kryterium to
+`waga_i * poziom_i / 3`.
+
+Przykład (rubryka z `RubrykaPrzyklad.png`, `passThreshold` = 60):
+
+| Kryterium             | Waga | Wybrany poziom | Udział poziomu | Wkład (`contribution`) |
+|-----------------------|-----:|---------------:|---------------:|-----------------------:|
+| Poprawność działania  |   40 |              3 |           100% |                  40.00 |
+| Wydajność kodu        |   20 |              2 |        66,67%  |                  13.33 |
+| Czytelność kodu       |   20 |              1 |        33,33%  |                   6.67 |
+| Obsługa błędów        |   20 |              0 |             0% |                   0.00 |
+| **Wynik zadania**     |  100 |                |                |              **60.00** |
+
+`percentageResult = 60.00`, `isPassed = true` (60 >= 60).
 
 ### `POST /api/submissions/{submissionId}/evaluation`
 
@@ -406,49 +831,83 @@ ocenę. Jedna ocena na zgłoszenie.
 {
   "criterionEvaluations": [
     {
-      "criterionId": "uuid",
-      "criterionLevelId": "uuid",
-      "comment": "Komentarz do kryterium o długości od 100 do 200 znaków."
+      "criterionId": "d0000000-0000-4000-8000-000000000001",
+      "criterionLevelId": "10000000-0000-4000-8000-000000000004",
+      "comment": "Wszystkie przypadki brzegowe obsłużone."
     }
   ],
   "feedback": "Ogólna informacja zwrotna dla studenta."
 }
 ```
 
-Wymagania: - Dokładnie jeden wpis dla każdego kryterium zadania. -
-`criterionLevelId` musi należeć do wskazanego `criterionId`. - Komentarz
-do każdego kryterium jest wymagany i ma 100--200 znaków. - Backend
-oblicza wynik procentowy z poziomów i wag. Nie przyjmuj wyniku
-procentowego od klienta. - Backend ustawia `IsPassed` porównując wynik z
-`Task.PassThreshold`. - Backend ustawia `EvaluatorId` z aktualnego
-użytkownika. - Po zapisaniu oceny aplikacja przechodzi do
-`ProcessFinished`, a student otrzymuje powiadomienie. - Nie można
-wystawić drugiej oceny dla tego samego zgłoszenia.
+Wymagania:
 
-**201**
+-   Dokładnie jeden wpis dla każdego kryterium zadania.
+-   `criterionLevelId` musi należeć do wskazanego `criterionId`.
+-   `comment` do kryterium jest **opcjonalny**, bez minimalnej długości
+    (maks. 200 znaków). Można pominąć lub przesłać `null`/pusty tekst.
+-   `feedback` (ogólny) jest **opcjonalny**, bez minimalnej długości
+    (maks. 2000 znaków).
+-   Backend oblicza wynik wg wzoru powyżej. Nie przyjmuj wyniku
+    procentowego od klienta.
+-   Backend ustawia `IsPassed` porównując wynik z `Task.PassThreshold`.
+-   Backend ustawia `EvaluatorId` z aktualnego użytkownika.
+-   Zgłoszenie musi mieć aplikację w statusie `SubmittedForReview`
+    (inaczej `409 INVALID_APPLICATION_STATE`).
+-   Po zapisaniu oceny aplikacja przechodzi do `ProcessFinished`.
+-   Nie można wystawić drugiej oceny dla tego samego zgłoszenia
+    (`409 EVALUATION_ALREADY_EXISTS`).
+
+**201** (`EvaluationDto`)
 
 ``` json
 {
-  "evaluationId": "uuid",
-  "submissionId": "uuid",
-  "percentageResult": 82.5,
+  "evaluationId": "e0000000-0000-4000-8000-000000000001",
+  "submissionId": "b0000000-0000-4000-8000-000000000001",
+  "percentageResult": 60.0,
   "isPassed": true,
-  "feedback": "Ogólna informacja zwrotna.",
-  "evaluatedAt": "2026-12-12T10:00:00Z"
+  "passThreshold": 60,
+  "feedback": "Ogólna informacja zwrotna dla studenta.",
+  "evaluatedAt": "2026-12-12T10:00:00Z",
+  "criteria": [
+    {
+      "criterionId": "d0000000-0000-4000-8000-000000000001",
+      "name": "Poprawność działania",
+      "weight": 40,
+      "levelNumber": 3,
+      "levelDescription": "Spełnia wszystkie wymagania, w tym przypadki brzegowe",
+      "contribution": 40.0,
+      "comment": "Wszystkie przypadki brzegowe obsłużone."
+    },
+    {
+      "criterionId": "d0000000-0000-4000-8000-000000000002",
+      "name": "Wydajność kodu",
+      "weight": 20,
+      "levelNumber": 2,
+      "levelDescription": "Działa, ale są miejsca do optymalizacji",
+      "contribution": 13.33,
+      "comment": null
+    }
+  ]
 }
 ```
 
+`feedback` i `comment` mogą być `null`.
+
 ### `GET /api/submissions/{submissionId}/evaluation`
 
-Pobiera ocenę i szczegółowy podział na kryteria. Student ma dostęp po
-opublikowaniu oceny; pracodawca-właściciel ma dostęp wcześniej.
+Pobiera ocenę w kształcie `EvaluationDto` (z podziałem na kryteria).
+Ocena jest dostępna studentowi-właścicielowi od chwili wystawienia (nie
+ma etapu szkicu) oraz pracodawcy-właścicielowi. Brak oceny:
+`404 NOT_FOUND`.
 
-## 9. Zaproszenie do kolejnego etapu
+## 10. Zaproszenie do kolejnego etapu
 
 ### `POST /api/applications/{applicationId}/next-stage`
 
 Pracodawca oznacza zaproszenie studenta do kolejnego etapu. Możliwe
-również wtedy, gdy `IsPassed` jest `false`.
+również wtedy, gdy `IsPassed` jest `false`. Wymaga statusu
+`ProcessFinished` (`409 INVALID_APPLICATION_STATE` w przeciwnym razie).
 
 **Request**
 
@@ -462,43 +921,29 @@ również wtedy, gdy `IsPassed` jest `false`.
 
 ``` json
 {
-  "applicationId": "uuid",
+  "applicationId": "a0000000-0000-4000-8000-000000000001",
   "invitedToNextStage": true,
   "updatedAt": "2026-12-12T10:05:00Z"
 }
 ```
 
 To wyłącznie informacja o przejściu do dalszego procesu. Kolejne etapy
-rekrutacji odbywają się poza platformą.
+rekrutacji odbywają się poza platformą. Student widzi wartość w
+`invitedToNextStage` w `ApplicationSummaryDto`.
 
-## 10. Panel pracodawcy
+## 11. Panel pracodawcy
 
 ### `GET /api/employers/me/applications`
 
-Lista aplikacji do ofert aktualnego pracodawcy.
+Lista aplikacji do ofert aktualnego pracodawcy
+(`PagedResult<EmployerApplicationDto>`).
 
-**Query params** - `offerId` --- opcjonalny filtr oferty. - `status` ---
-opcjonalny status aplikacji. - `page`, `pageSize`.
+**Query params**
 
-Odpowiedź zawiera dane studenta niezbędne do oceny, status aplikacji,
-informację o spóźnieniu i link/identyfikator zgłoszenia, jeśli zostało
-wysłane. Endpoint nie może zwracać aplikacji należących do innych
-pracodawców.
-
-## 11. Kategorie i umiejętności
-
-### `GET /api/categories`
-
-Lista kategorii wraz z podstawowymi informacjami.
-
-### `GET /api/skills`
-
-Lista umiejętności. Obsługuje `categoryId` i `search`.
-
-### `GET /api/students/me/skills`
-
-Zwraca umiejętności studenta z rozróżnieniem na deklarowane i
-potwierdzone.
+-   `offerId` --- opcjonalny filtr oferty.
+-   `status` --- opcjonalny status aplikacji. Zakładka „Do oceny" =
+    `status=SubmittedForReview`.
+-   `page`, `pageSize`.
 
 **200**
 
@@ -506,50 +951,64 @@ potwierdzone.
 {
   "items": [
     {
-      "skillId": "uuid",
-      "name": "Python",
-      "category": "IT",
-      "declaredLevel": 1,
-      "confirmedLevel": 2,
-      "passedTasksCount": 3,
-      "averageScore": 78.5
+      "applicationId": "a0000000-0000-4000-8000-000000000001",
+      "student": {
+        "firstName": "Anna",
+        "lastName": "Kowalska",
+        "email": "anna@example.pl"
+      },
+      "offerId": "5d1c0a62-0000-4000-8000-000000000001",
+      "offerTitle": "Młodszy Analityk Danych",
+      "taskTitle": "Analiza danych sprzedażowych",
+      "status": "SubmittedForReview",
+      "appliedAt": "2026-12-11T11:30:00Z",
+      "startedAt": "2026-12-11T11:35:00Z",
+      "submittedAt": "2026-12-11T13:20:00Z",
+      "isLate": false,
+      "submissionId": "b0000000-0000-4000-8000-000000000001",
+      "percentageResult": null,
+      "invitedToNextStage": false
     }
-  ]
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1
 }
 ```
 
-Poziom potwierdzony jest wyliczany przez backend z historii ocen. Nie
-udostępniaj endpointu, który pozwala studentowi samodzielnie ustawić
-`confirmedLevel`.
+Endpoint nie może zwracać aplikacji należących do innych pracodawców.
+Statystyki panelu (aktywne, rozpoczęte, do oceny, nowe dziś) liczy
+frontend na podstawie tej listy i `GET /api/employers/me/offers`.
 
-### `PUT /api/students/me/skills`
+## 12. Powiadomienia --- po pierwszym przepływie
 
-Aktualizuje wyłącznie deklarowane umiejętności i poziomy deklarowane.
+Powiadomienia w interfejsie są poza pierwszym przepływem frontendu.
+Endpointy zostają w kontrakcie.
 
-**Request**
+-   `GET /api/notifications` --- lista powiadomień aktualnego
+    użytkownika.
+-   `PUT /api/notifications/{notificationId}/read` --- oznacza własne
+    powiadomienie jako przeczytane.
 
-``` json
-{
-  "items": [
-    { "skillId": "uuid", "declaredLevel": 1 }
-  ]
-}
-```
+Powiadomienie powstaje co najmniej po wystawieniu oceny i po oznaczeniu
+zaproszenia do kolejnego etapu.
 
-## 12. Powiadomienia
+## 13. Pliki --- reguły w skrócie
 
-### `GET /api/notifications`
+| Reguła                         | Wartość                                              |
+|--------------------------------|------------------------------------------------------|
+| Maks. liczba plików            | 3                                                    |
+| Maks. rozmiar jednego pliku    | domyślnie 10 MB (`maxFileSizeBytes` zadania)         |
+| Dozwolone formaty              | `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `zip`, `txt` (w ramach `Task.responseFormat`) |
+| Dodatkowo                      | link (`link`), odpowiedź tekstowa (`description`)    |
+| Wymagane                       | co najmniej jedno z: plik, link, tekst               |
+| Edycja po wysłaniu             | niedozwolona                                         |
 
-Lista powiadomień aktualnego użytkownika.
+Frontend waliduje format i rozmiar wyłącznie dla wygody użytkownika
+(czytelny komunikat, ostrzeżenie o limicie). Ostateczna walidacja należy
+do backendu.
 
-### `PUT /api/notifications/{notificationId}/read`
-
-Oznacza własne powiadomienie jako przeczytane.
-
-Powiadomienie powstaje co najmniej po opublikowaniu oceny i po
-oznaczeniu zaproszenia do kolejnego etapu.
-
-## 13. Kody błędów
+## 14. Kody błędów
 
   -----------------------------------------------------------------------------
   HTTP                    Kod                           Znaczenie
@@ -585,6 +1044,9 @@ oznaczeniu zaproszenia do kolejnego etapu.
   409                     `INVALID_APPLICATION_STATE`   Operacja niedozwolona w
                                                         aktualnym statusie
 
+  409                     `PROFILE_TYPE_CONFLICT`       Użytkownik ma już
+                                                        profil innego typu
+
   413                     `FILE_TOO_LARGE`              Plik przekracza limit
                                                         rozmiaru
 
@@ -592,7 +1054,7 @@ oznaczeniu zaproszenia do kolejnego etapu.
                                                         pliku
   -----------------------------------------------------------------------------
 
-Przykładowy format błędu:
+Format błędu:
 
 ``` json
 {
@@ -602,7 +1064,22 @@ Przykładowy format błędu:
 }
 ```
 
-## 14. Reguły bezpieczeństwa i implementacyjne
+Dla `VALIDATION_ERROR` pole `details` zawiera błędy per pole:
+
+``` json
+{
+  "code": "VALIDATION_ERROR",
+  "message": "Niepoprawne dane.",
+  "details": {
+    "termsAccepted": ["Wymagana jest akceptacja warunków."]
+  }
+}
+```
+
+Frontend wyświetla własne polskie komunikaty na podstawie `code`;
+`message` służy jako rezerwa.
+
+## 15. Reguły bezpieczeństwa i implementacyjne
 
 1.  Każdy endpoint zasobu sprawdza właściciela lub uprawnienia roli po
     stronie backendu.
@@ -612,12 +1089,13 @@ Przykładowy format błędu:
     przeglądarka.
 4.  Limit aplikacji sprawdzaj w transakcji z odpowiednią ochroną przed
     równoczesnymi zgłoszeniami.
-5.  Upload waliduj po stronie serwera: rozmiar, rozszerzenie, MIME type
-    oraz zawartość, jeśli to możliwe.
+5.  Upload waliduj po stronie serwera: liczbę plików, rozmiar,
+    rozszerzenie, MIME type oraz zawartość, jeśli to możliwe.
 6.  Pliki przechowuj poza publicznym katalogiem aplikacji i udostępniaj
     przez autoryzowany endpoint.
-7.  Po wysłaniu zgłoszenia blokuj zmianę opisu i załączników.
-8.  Wynik oceny i `IsPassed` oblicza backend na podstawie rubryki.
+7.  Po wysłaniu zgłoszenia blokuj zmianę opisu, linku i załączników.
+8.  Wynik oceny i `IsPassed` oblicza backend na podstawie rubryki i
+    wzoru z sekcji 9.
 9.  Zmiana statusów aplikacji powinna następować w kontrolowanych
     operacjach domenowych, a nie przez dowolny `PUT` statusu.
 10. Operacje krytyczne (utworzenie aplikacji, wysłanie zgłoszenia,
@@ -628,14 +1106,62 @@ Przykładowy format błędu:
     systemu. Ewentualne funkcje AI mogą wspierać człowieka, ale decyzja
     rekrutacyjna pozostaje po stronie pracodawcy.
 
-## 15. Zakres MVP i kolejność implementacji
+## 16. Otwarte decyzje dla backend developera
+
+1.  **Start po terminie i wyliczanie `endsAt` / `isLate`.** Do
+    rozstrzygnięcia przez backend. Frontend zawsze tylko wyświetla
+    `endsAt` i `isLate` z odpowiedzi. Propozycja (najprostsza):
+    -   `Task.Deadline` to ostatni moment na **rozpoczęcie** zadania;
+        po nim `POST .../start` zwraca `409 INVALID_APPLICATION_STATE`
+        (a oferta/zadanie może być traktowane jako zakończone);
+    -   `endsAt = startedAt + timeLimitMinutes`;
+    -   `isLate = submittedAt > endsAt`.
+    Alternatywa: `endsAt = min(startedAt + timeLimitMinutes, deadline)`.
+    Niezależnie od wariantu wysłanie po `endsAt` jest dozwolone i
+    oznaczane `isLate: true`.
+2.  **Konfiguracja Microsoft:** typ kont (prywatne/organizacyjne),
+    `clientId`, authority, scope API i redirect URI frontendu. Czy w
+    środowisku testowym będzie tryb deweloperski logowania.
+3.  **CORS** dla adresu frontendu.
+4.  **Filtr `skillIds`:** propozycja --- oferta musi wymagać
+    **wszystkich** wskazanych umiejętności (wybór kolejnych umiejętności
+    zawęża wyniki). `city` i `search` --- dopasowanie fragmentu tekstu
+    bez rozróżniania wielkości liter.
+5.  **Limity tekstu:** `description` (propozycja 10000 znaków),
+    `feedback` (propozycja 2000), `comment` (200).
+
+## 17. Zakres MVP i kolejność implementacji
 
 1.  Uwierzytelnianie Microsoft oraz profile Student/Employer.
 2.  Kategorie, umiejętności i filtrowanie ofert.
 3.  Tworzenie oferty i jednego przypisanego zadania wraz z rubryką.
 4.  Publikacja i przeglądanie ofert.
 5.  Aplikowanie, rozpoczęcie zadania i ujawnienie szczegółowej treści.
-6.  Wysłanie zgłoszenia z plikami i obsługa spóźnienia.
-7.  Panel pracodawcy, ocena rubrykowa i informacja zwrotna.
-8.  Powiadomienia i zaproszenie do kolejnego etapu.
-9.  Wyliczanie potwierdzonych umiejętności.
+6.  Wysłanie zgłoszenia (pliki, link, tekst) i obsługa spóźnienia.
+7.  Panel pracodawcy („Do oceny"), ocena rubrykowa i informacja
+    zwrotna.
+8.  Zaproszenie do kolejnego etapu.
+
+Po MVP: powiadomienia w UI, umiejętności potwierdzone i profil
+kompetencji, szablony zadań, moderacja.
+
+### Zmiany w 1.1
+
+-   Konto powstaje przy pierwszym `GET /api/users/me`; `profileType` może
+    być `null`; rola wybierana przy uzupełnianiu profilu;
+    `PROFILE_TYPE_CONFLICT`.
+-   Profil studenta: `firstName`, `lastName`, `termsAccepted`,
+    `termsAcceptedAt`.
+-   Pełne DTO i przykłady: `OfferDto`, `EmployerOfferDto`,
+    `ApplicationSummaryDto`, `ApplicationDetailDto`, `SubmissionDto`,
+    `EvaluationDto`, `EmployerApplicationDto`.
+-   Dodane: `GET /api/employers/me/offers`, `employer.companyName` w
+    ofercie, `maxFiles`, `endsAt` w aplikacji.
+-   Usunięty status `UnderReview`.
+-   Zgłoszenie: do 3 plików (10 MB każdy), `link`, `description` (tekst).
+-   Rubryka: dokładnie 4 poziomy (0--3), bez `points`; wzór wyniku i
+    przykład liczbowy.
+-   Komentarz do kryterium i ogólny feedback opcjonalne (bez minimum).
+-   Powiadomienia, umiejętności potwierdzone, szablony i moderacja
+    oznaczone jako po MVP.
+-   Nowa sekcja „Otwarte decyzje dla backend developera".

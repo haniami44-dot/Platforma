@@ -1,0 +1,205 @@
+// DTO zgodne z docs/API_CONTRACT.md (wersja 1.1).
+// Zmiany kontraktu wprowadzamy najpierw w dokumentacji, potem tutaj.
+
+// ---- Enumy ----
+export type OfferStatus = 'Draft' | 'Open' | 'Closed';
+export type ApplicationStatus = 'NotStarted' | 'InProgress' | 'SubmittedForReview' | 'ProcessFinished';
+export type WorkMode = 'Remote' | 'Hybrid' | 'OnSite';
+export type WorkDimension = 'FullTime' | 'PartTime' | 'Internship';
+export type ProfileType = 'Student' | 'Employer';
+export type FileFormat = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'png' | 'jpg' | 'zip' | 'txt';
+
+// ---- Wspólne ----
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface ApiError {
+  code: string;
+  message: string;
+  details: unknown;
+}
+
+// ---- Użytkownik i profile ----
+export interface UserDto {
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  profileType: ProfileType | null;
+  profileCompleted: boolean;
+}
+
+export interface StudentProfileDto {
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  university: string | null;
+  fieldOfStudy: string | null;
+  termsAcceptedAt: string | null;
+}
+
+export interface StudentProfileRequest {
+  firstName: string;
+  lastName: string;
+  university?: string | null;
+  fieldOfStudy?: string | null;
+  termsAccepted: boolean;
+}
+
+// ---- Słowniki ----
+export interface CategoryDto {
+  categoryId: string;
+  name: string;
+  description: string | null;
+}
+
+export interface SkillDto {
+  skillId: string;
+  name: string;
+  categoryId: string;
+}
+
+// ---- Oferty i zadanie (podgląd) ----
+export interface RubricLevelPreviewDto {
+  levelNumber: 0 | 1 | 2 | 3;
+  description: string;
+}
+
+export interface RubricCriterionPreviewDto {
+  criterionId: string;
+  name: string;
+  description: string;
+  weight: number;
+  sortOrder: number;
+  levels: RubricLevelPreviewDto[];
+}
+
+export interface TaskPreviewDto {
+  taskId: string;
+  title: string;
+  preliminaryDescription: string;
+  timeLimitMinutes: number;
+  deadline: string | null;
+  responseFormat: FileFormat[];
+  maxFileSizeBytes: number;
+  maxFiles: number;
+  passThreshold: number;
+  skills: { skillId: string; name: string }[];
+  rubricPreview: RubricCriterionPreviewDto[];
+}
+
+export interface OfferDto {
+  offerId: string;
+  title: string;
+  description: string;
+  position: string;
+  city: string;
+  workMode: WorkMode;
+  workDimension: WorkDimension;
+  status: OfferStatus;
+  applicationLimit: number | null;
+  applicationsCount: number;
+  applicationLimitReached: boolean;
+  createdAt: string;
+  employer: { companyName: string };
+  category: { categoryId: string; name: string } | null;
+  taskPreview: TaskPreviewDto | null;
+}
+
+export interface OffersQuery {
+  search?: string;
+  city?: string;
+  workMode?: WorkMode;
+  workDimension?: WorkDimension;
+  categoryId?: string;
+  skillIds?: string[];
+  page?: number;
+  pageSize?: number;
+}
+
+// ---- Aplikacje ----
+export interface ApplicationSummaryDto {
+  applicationId: string;
+  taskId: string;
+  taskTitle: string;
+  offerId: string;
+  offerTitle: string;
+  companyName: string;
+  status: ApplicationStatus;
+  appliedAt: string;
+  startedAt: string | null;
+  endsAt: string | null;
+  submittedAt: string | null;
+  isLate: boolean | null;
+  submissionId: string | null;
+  invitedToNextStage: boolean;
+  evaluation: { percentageResult: number; isPassed: boolean } | null;
+}
+
+export interface ApplicationDetailDto extends ApplicationSummaryDto {
+  task: {
+    preliminaryDescription: string;
+    timeLimitMinutes: number;
+    deadline: string | null;
+    responseFormat: FileFormat[];
+    maxFileSizeBytes: number;
+    maxFiles: number;
+    passThreshold: number;
+  };
+  /** null dopóki status = NotStarted. */
+  detailedDescription: string | null;
+}
+
+export interface StartApplicationResponse {
+  applicationId: string;
+  status: ApplicationStatus;
+  startedAt: string;
+  endsAt: string;
+  detailedDescription: string;
+}
+
+// ---- Zgłoszenie ----
+export interface AttachmentDto {
+  attachmentId: string;
+  fileName: string;
+  contentType: string;
+  fileSizeBytes: number;
+}
+
+export interface SubmissionDto {
+  submissionId: string;
+  applicationId: string;
+  description: string | null;
+  link: string | null;
+  submittedAt: string;
+  isLate: boolean;
+  status: ApplicationStatus;
+  attachments: AttachmentDto[];
+}
+
+// ---- Ocena ----
+export interface CriterionResultDto {
+  criterionId: string;
+  name: string;
+  weight: number;
+  levelNumber: 0 | 1 | 2 | 3;
+  levelDescription: string;
+  contribution: number;
+  comment: string | null;
+}
+
+export interface EvaluationDto {
+  evaluationId: string;
+  submissionId: string;
+  percentageResult: number;
+  isPassed: boolean;
+  passThreshold: number;
+  feedback: string | null;
+  evaluatedAt: string;
+  criteria: CriterionResultDto[];
+}
