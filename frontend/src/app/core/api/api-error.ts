@@ -19,10 +19,13 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** Zamienia błąd HTTP na czytelny, polski komunikat dla użytkownika. */
-export function toUserMessage(err: unknown): string {
+export function toUserMessage(err: unknown, notFoundMessage?: string): string {
   if (err instanceof HttpErrorResponse) {
     if (err.status === 0) {
       return 'Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.';
+    }
+    if (err.status === 404 && notFoundMessage) {
+      return notFoundMessage;
     }
     const body = err.error as Partial<ApiError> | null;
     if (body?.code && MESSAGES[body.code]) {

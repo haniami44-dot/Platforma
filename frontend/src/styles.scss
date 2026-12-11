@@ -38,4 +38,45 @@ body {
   &:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
+a.btn { display: inline-block; text-decoration: none; }
+
+// Wspólne elementy ekranów szczegółów (oferta, zadanie).
+.panel {
+  padding: 28px;
+  border-radius: 32px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+
+  @media (max-width: 560px) { padding: 18px; border-radius: 24px; }
+}
+
+.back-link {
+  display: inline-block;
+  margin: 8px 0 14px;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover { text-decoration: underline; }
+}
+
+.pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pill {
+  padding: 3px 12px;
+  border: 2px solid var(--blue);
+  border-radius: 10px;
+  font-size: 12px;
+
+  &--filled { background: var(--blue); color: #fff; font-weight: 600; }
+}
+
 :focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }

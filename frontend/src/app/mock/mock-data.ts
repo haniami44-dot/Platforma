@@ -123,7 +123,7 @@ export const MOCK_OFFERS: OfferDto[] = SPECS.map((s, i) => {
       title: s.taskTitle,
       preliminaryDescription: s.taskDescription,
       timeLimitMinutes: s.minutes,
-      deadline: '2026-12-20T23:59:00Z',
+      deadline: '2026-12-20T22:59:00Z', // 23:59 czasu polskiego
       responseFormat: s.formats,
       maxFileSizeBytes: 10 * 1024 * 1024,
       maxFiles: 3,

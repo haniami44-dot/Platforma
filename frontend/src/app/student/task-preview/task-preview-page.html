@@ -1,0 +1,117 @@
+@if (offer.isLoading()) {
+  <a class="back-link" routerLink="/oferty">← Wróć do ofert</a>
+  <app-state-message kind="loading" text="Ładowanie zadania…" />
+} @else if (offer.error()) {
+  <a class="back-link" routerLink="/oferty">← Wróć do ofert</a>
+  <app-state-message kind="error" [text]="errorText()">
+    <button type="button" class="btn btn--primary" (click)="offer.reload()">Spróbuj ponownie</button>
+    <a class="btn" routerLink="/oferty">Wróć do listy ofert</a>
+  </app-state-message>
+} @else if (offer.value(); as o) {
+  <a class="back-link" [routerLink]="['/oferty', o.offerId]">← Wróć do oferty</a>
+
+  @if (o.taskPreview; as task) {
+    <article class="panel">
+      <header class="head">
+        <div class="head__text">
+          <h1>{{ task.title }}</h1>
+          <a class="head__offer" [routerLink]="['/oferty', o.offerId]">{{ o.title }}</a>
+          <p class="head__company">{{ o.employer.companyName }} · {{ o.city }}</p>
+        </div>
+        <!-- Placeholder: aplikowanie wymaga logowania Microsoft i endpointu POST /tasks/{taskId}/applications. -->
+        <button
+          type="button"
+          class="btn btn--primary btn--cta"
+          disabled
+          [title]="o.applicationLimitReached ? 'Limit zgłoszeń osiągnięty' : 'Aplikowanie będzie dostępne wkrótce'"
+        >
+          {{ o.applicationLimitReached ? 'Limit zgłoszeń osiągnięty' : 'Aplikuj z zadaniem' }}
+        </button>
+      </header>
+
+      <ul class="facts" aria-label="Najważniejsze informacje">
+        <li class="fact">Czas: {{ formatMinutes(task.timeLimitMinutes) }}</li>
+        @if (task.deadline) {
+          <li class="fact">Termin: {{ formatDateTime(task.deadline) }}</li>
+        }
+        <li class="fact">Format: {{ formatFileFormats(task.responseFormat) }}</li>
+        <li class="fact">Próg zaliczenia: {{ task.passThreshold }}%</li>
+      </ul>
+
+      <section class="section">
+        <h2>Na czym polega zadanie?</h2>
+        <p class="text">{{ task.preliminaryDescription }}</p>
+      </section>
+
+      <section class="section">
+        <h2>Co należy przesłać?</h2>
+        <ul class="bullets">
+          <li>
+            Pliki w formatach: <strong>{{ formatFileFormats(task.responseFormat) }}</strong> (maksymalnie
+            {{ task.maxFiles }} pliki, każdy do {{ formatFileSize(task.maxFileSizeBytes) }}).
+          </li>
+          <li>Dodatkowo możesz podać link lub odpowiedź tekstową.</li>
+          <li>Po wysłaniu rozwiązania nie można go edytować.</li>
+        </ul>
+      </section>
+
+      @if (task.skills.length > 0) {
+        <section class="section">
+          <h2>Wymagane umiejętności</h2>
+          <ul class="pill-list">
+            @for (skill of task.skills; track skill.skillId) {
+              <li class="pill pill--filled">{{ skill.name }}</li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section class="section">
+        <h2>Jak będziemy oceniać?</h2>
+        @for (criterion of criteria(); track criterion.criterionId; let i = $index) {
+          <details class="criterion">
+            <summary>
+              <span class="criterion__name">{{ i + 1 }}. {{ criterion.name }}</span>
+              <span class="criterion__weight">waga {{ criterion.weight }}%</span>
+            </summary>
+            @if (criterion.description) {
+              <p class="criterion__desc">{{ criterion.description }}</p>
+            }
+            <ol class="levels" start="0">
+              @for (level of criterion.levels; track level.levelNumber) {
+                <li>
+                  <span class="levels__no">Poziom {{ level.levelNumber }}</span>
+                  <span>{{ level.description }}</span>
+                </li>
+              }
+            </ol>
+          </details>
+        } @empty {
+          <p class="muted">Kryteria oceny nie zostały jeszcze opublikowane.</p>
+        }
+      </section>
+
+      <div class="notice" role="note">
+        Szczegółowa treść zadania zobaczysz po jego rozpoczęciu. Czas zaczyna biec dopiero po kliknięciu „Rozpocznij”.
+      </div>
+
+      <div class="cta">
+        <!-- Placeholder: zob. przycisk w nagłówku. -->
+        <button type="button" class="btn btn--primary btn--cta" disabled>
+          {{ o.applicationLimitReached ? 'Limit zgłoszeń osiągnięty' : 'Aplikuj z zadaniem' }}
+        </button>
+        <p class="muted">
+          @if (o.applicationLimitReached) {
+            Do tej oferty nie można już aplikować.
+          } @else {
+            Aplikowanie będzie dostępne po dodaniu logowania.
+          }
+        </p>
+      </div>
+    </article>
+  } @else {
+    <app-state-message kind="empty" text="Ta oferta nie ma jeszcze przypisanego zadania.">
+      <a class="btn" [routerLink]="['/oferty', o.offerId]">Wróć do oferty</a>
+    </app-state-message>
+  }
+}

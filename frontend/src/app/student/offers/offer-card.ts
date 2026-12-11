@@ -1,17 +1,21 @@
 import { Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { OfferDto } from '../../core/models/api.models';
 import { WORK_DIMENSION_LABELS, WORK_MODE_LABELS, formatMinutes } from '../../shared/labels';
 
-/** Karta oferty na liście (wg ekran_startowy.png). Szczegóły oferty dojdą w kolejnym etapie. */
+/** Karta oferty na liście (wg ekran_startowy.png). Cała karta jest klikalna (link w tytule). */
 @Component({
   selector: 'app-offer-card',
+  imports: [RouterLink],
   template: `
     @let o = offer();
     <article class="card">
       <div class="card__logo" aria-hidden="true">{{ o.employer.companyName }}</div>
       <div class="card__body">
         <div class="card__head">
-          <h3>{{ o.title }}</h3>
+          <h3>
+            <a class="card__link" [routerLink]="['/oferty', o.offerId]">{{ o.title }}</a>
+          </h3>
           @if (o.applicationLimitReached) {
             <span class="badge badge--warn">Limit zgłoszeń osiągnięty</span>
           }
@@ -43,6 +47,7 @@ import { WORK_DIMENSION_LABELS, WORK_MODE_LABELS, formatMinutes } from '../../sh
   `,
   styles: `
     .card {
+      position: relative;
       display: flex;
       gap: 16px;
       padding: 16px;
@@ -68,7 +73,13 @@ import { WORK_DIMENSION_LABELS, WORK_MODE_LABELS, formatMinutes } from '../../sh
     }
     .card__body { flex: 1; min-width: 0; }
     .card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .card:hover { box-shadow: 0 4px 14px rgb(0 0 0 / 14%); }
     h3 { margin: 0; font-size: 17px; }
+    /* Rozciągnięty link: klik w dowolne miejsce karty otwiera ofertę. */
+    .card__link { color: inherit; text-decoration: none; }
+    .card__link::after { content: ''; position: absolute; inset: 0; border-radius: 24px; }
+    .card__link:focus-visible { outline: none; }
+    .card__link:focus-visible::after { outline: 3px solid var(--navy); outline-offset: 2px; }
     .card__meta, .card__task { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
     .card__task strong { color: var(--text); }
     .badge { flex: none; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; }
