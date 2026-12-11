@@ -179,7 +179,7 @@ export function toEmployerOffer(offer: OfferDto): EmployerOfferDto {
     applicationsCount: offer.applicationsCount,
     toReviewCount: MOCK_TO_REVIEW[index] ?? 0,
     createdAt: offer.createdAt,
-    updatedAt: new Date(Date.parse(offer.createdAt) + 24 * 3600 * 1000).toISOString(),
+    updatedAt: index >= 0 ? new Date(Date.parse(offer.createdAt) + 24 * 3600 * 1000).toISOString() : offer.createdAt,
     task: offer.taskPreview
       ? { taskId: offer.taskPreview.taskId, title: offer.taskPreview.title, deadline: offer.taskPreview.deadline }
       : null,

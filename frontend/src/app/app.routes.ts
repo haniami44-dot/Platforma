@@ -73,6 +73,18 @@ export const routes: Routes = [
     loadComponent: () => import('./employer/profile/employer-profile-page').then((m) => m.EmployerProfilePage),
   },
   {
+    path: 'panel/oferty/nowa',
+    title: 'Nowa oferta',
+    canActivate: [employerGuard({ requireProfile: true })],
+    loadComponent: () => import('./employer/wizard/offer-wizard-page').then((m) => m.OfferWizardPage),
+  },
+  {
+    path: 'panel/oferty/:offerId/edytuj',
+    title: 'Edycja oferty',
+    canActivate: [employerGuard({ requireProfile: true })],
+    loadComponent: () => import('./employer/wizard/offer-wizard-page').then((m) => m.OfferWizardPage),
+  },
+  {
     path: 'panel/oferty/:offerId',
     title: 'Szczegóły oferty',
     canActivate: [employerGuard({ requireProfile: true })],

@@ -1,0 +1,155 @@
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { toUserMessage } from '../../core/api/api-error';
+import { OfferManagementService } from '../../core/api/offer-management.service';
+import { RubricCriterionPreviewDto, TaskOwnerDto } from '../../core/models/api.models';
+import {
+  CriterionDraft,
+  LEVEL_NUMBERS,
+  emptyCriterion,
+  toDrafts,
+  toRubricRequest,
+  validateRubric,
+} from './rubric-validation';
+
+/**
+ * Krok 3 kreatora: rubryka oceny (4 poziomy 0-3 na kryterium, suma wag = 100).
+ * Zapis: PUT /api/tasks/{taskId}/rubric. Backend przyjmuje tylko kompletną rubrykę,
+ * więc zapisujemy ją dopiero po przejściu walidacji.
+ */
+@Component({
+  selector: 'app-rubric-step',
+  imports: [FormsModule],
+  template: `
+    <form class="panel form" (ngSubmit)="save()" novalidate>
+      <h2>Rubryka oceny</h2>
+      <p class="lead">
+        Dodaj kryteria oceny z wagami. Każde kryterium ma dokładnie 4 poziomy (0 – najniższy, 3 – najwyższy).
+        Student zobaczy rubrykę przed aplikacją, a Ty wybierzesz jeden poziom na kryterium przy ocenie.
+      </p>
+
+      <div class="total" [class.total--ok]="validation().total === 100" [class.total--bad]="validation().total !== 100" role="status">
+        Suma wag: <strong>{{ validation().total }}%</strong> / 100%
+        @if (validation().total === 100) { <span>✓</span> }
+      </div>
+
+      @for (c of criteria(); track $index; let i = $index) {
+        <fieldset class="criterion">
+          <legend>Kryterium {{ i + 1 }}</legend>
+          <div class="grid">
+            <label class="field">
+              <span>Nazwa *</span>
+              <input [name]="'name-' + i" [ngModel]="c.name" (ngModelChange)="patch(i, { name: $event })" />
+              @if (error(i)?.name; as e) { <em class="err">{{ e }}</em> }
+            </label>
+            <label class="field">
+              <span>Waga (%) *</span>
+              <input [name]="'weight-' + i" type="number" min="1" max="100" step="1" [ngModel]="c.weight" (ngModelChange)="patch(i, { weight: $event })" />
+              @if (error(i)?.weight; as e) { <em class="err">{{ e }}</em> }
+            </label>
+          </div>
+          <label class="field">
+            <span>Opis kryterium *</span>
+            <textarea [name]="'description-' + i" rows="2" [ngModel]="c.description" (ngModelChange)="patch(i, { description: $event })"></textarea>
+            @if (error(i)?.description; as e) { <em class="err">{{ e }}</em> }
+          </label>
+          <div class="levels">
+            @for (n of levelNumbers; track n) {
+              <label class="field">
+                <span>Poziom {{ n }}{{ n === 0 ? ' (najniższy)' : n === 3 ? ' (najwyższy)' : '' }} *</span>
+                <textarea [name]="'level-' + i + '-' + n" rows="2" [ngModel]="c.levels[n]" (ngModelChange)="setLevel(i, n, $event)"></textarea>
+                @if (error(i)?.levels?.[n]; as e) { <em class="err">{{ e }}</em> }
+              </label>
+            }
+          </div>
+          <button type="button" class="remove" (click)="remove(i)">Usuń kryterium</button>
+        </fieldset>
+      }
+
+      <button type="button" class="btn add" (click)="add()">+ Dodaj kryterium</button>
+
+      @if (submitted() && validation().general; as g) { <p class="msg msg--warn" role="alert">{{ g }}</p> }
+      @if (formError(); as message) { <p class="msg msg--err" role="alert">{{ message }}</p> }
+
+      <div class="actions">
+        <button type="button" class="btn" (click)="back.emit()">← Wstecz</button>
+        <button type="submit" class="btn btn--primary" [disabled]="saving()">
+          {{ saving() ? 'Zapisywanie…' : 'Zapisz i przejdź do podglądu' }}
+        </button>
+      </div>
+    </form>
+  `,
+  styleUrl: './wizard-form.scss',
+  styles: `
+    .total { padding: 10px 14px; border-radius: 12px; font-size: 14px; }
+    .total--ok { background: #e6f6ec; color: #1d6b3a; }
+    .total--bad { background: #fff3cd; color: #7a5a00; }
+    .criterion { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px 16px; border: 2px solid #cfe6f8; border-radius: 16px; }
+    .criterion legend { padding: 0 8px; font-size: 13px; font-weight: 700; }
+    .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .remove { align-self: flex-start; border: 0; background: none; color: #9b1c1c; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+    .add { align-self: flex-start; }
+    @media (max-width: 640px) { .levels { grid-template-columns: 1fr; } }
+  `,
+})
+export class RubricStep implements OnInit {
+  private readonly api = inject(OfferManagementService);
+
+  readonly task = input.required<TaskOwnerDto>();
+  readonly saved = output<RubricCriterionPreviewDto[]>();
+  readonly back = output<void>();
+
+  protected readonly levelNumbers = LEVEL_NUMBERS;
+  protected readonly criteria = signal<CriterionDraft[]>([]);
+  protected readonly validation = computed(() => validateRubric(this.criteria()));
+
+  protected readonly saving = signal(false);
+  protected readonly submitted = signal(false);
+  protected readonly formError = signal<string | null>(null);
+
+  ngOnInit(): void {
+    const existing = toDrafts(this.task().rubricPreview);
+    this.criteria.set(existing.length > 0 ? existing : [emptyCriterion()]);
+  }
+
+  /** Błędy kryterium widoczne dopiero po pierwszej próbie zapisu. */
+  protected error(index: number) {
+    return this.submitted() ? this.validation().criteria[index] : null;
+  }
+
+  protected patch(index: number, change: Partial<CriterionDraft>): void {
+    this.criteria.update((list) => list.map((c, i) => (i === index ? { ...c, ...change } : c)));
+  }
+
+  protected setLevel(index: number, level: number, value: string): void {
+    this.criteria.update((list) =>
+      list.map((c, i) => (i === index ? { ...c, levels: c.levels.map((l, n) => (n === level ? value : l)) } : c)),
+    );
+  }
+
+  protected add(): void {
+    this.criteria.update((list) => [...list, emptyCriterion()]);
+  }
+
+  protected remove(index: number): void {
+    this.criteria.update((list) => list.filter((_, i) => i !== index));
+  }
+
+  protected save(): void {
+    this.submitted.set(true);
+    this.formError.set(null);
+    if (!this.validation().ok) return;
+
+    this.saving.set(true);
+    this.api.saveRubric(this.task().taskId, toRubricRequest(this.criteria())).subscribe({
+      next: (rubric) => {
+        this.saving.set(false);
+        this.saved.emit(rubric.criteria);
+      },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        this.formError.set(toUserMessage(err));
+      },
+    });
+  }
+}

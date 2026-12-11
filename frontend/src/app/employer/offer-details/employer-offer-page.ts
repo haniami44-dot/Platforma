@@ -77,7 +77,11 @@ import { StateMessage } from '../../shared/state-message';
         </section>
 
         <div class="actions">
-          <button type="button" class="btn" disabled title="Dostępne w kolejnym etapie">Edytuj ofertę</button>
+          @if (o.status === 'Draft') {
+            <a class="btn btn--primary" [routerLink]="['/panel/oferty', o.offerId, 'edytuj']">Edytuj i opublikuj</a>
+          } @else {
+            <button type="button" class="btn" disabled title="Edycja opublikowanych ofert pojawi się później">Edytuj ofertę</button>
+          }
           @if (o.status === 'Open') {
             <button type="button" class="btn" disabled title="Dostępne w kolejnym etapie">Zamknij ofertę</button>
           }

@@ -23,7 +23,11 @@ type StatusFilter = '' | OfferStatus;
         <h1>Panel pracodawcy</h1>
         @if (profile.value(); as p) { <p class="company">{{ p.companyName }}</p> }
       </div>
-      <button type="button" class="btn btn--primary" disabled title="Dostępne w kolejnym etapie">+ Nowa oferta</button>
+      @if (profile.value()?.isApproved === false) {
+        <button type="button" class="btn btn--primary" disabled title="Dostępne po zatwierdzeniu konta firmy">+ Nowa oferta</button>
+      } @else {
+        <a class="btn btn--primary" routerLink="/panel/oferty/nowa">+ Nowa oferta</a>
+      }
     </header>
 
     @if (profile.value(); as p) {
@@ -51,7 +55,7 @@ type StatusFilter = '' | OfferStatus;
     } @else if (offers.value(); as list) {
       @if (list.items.length === 0) {
         @if (status() === '') {
-          <app-state-message kind="empty" text="Nie masz jeszcze żadnych ofert. Tworzenie ofert pojawi się w kolejnym etapie." />
+          <app-state-message kind="empty" text="Nie masz jeszcze żadnych ofert. Utwórz pierwszą ofertę z zadaniem rekrutacyjnym." />
         } @else {
           <app-state-message kind="empty" text="Brak ofert w tym statusie." />
         }
@@ -77,7 +81,11 @@ type StatusFilter = '' | OfferStatus;
               </ul>
               <div class="actions">
                 <a class="btn" [routerLink]="['/panel/oferty', o.offerId]">Szczegóły</a>
-                <button type="button" class="btn" disabled title="Dostępne w kolejnym etapie">Edytuj</button>
+                @if (o.status === 'Draft') {
+                  <a class="btn" [routerLink]="['/panel/oferty', o.offerId, 'edytuj']">Edytuj</a>
+                } @else {
+                  <button type="button" class="btn" disabled title="Edycja opublikowanych ofert pojawi się później">Edytuj</button>
+                }
                 @if (o.status === 'Open') {
                   <button type="button" class="btn" disabled title="Dostępne w kolejnym etapie">Zamknij ofertę</button>
                 }

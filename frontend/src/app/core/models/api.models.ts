@@ -86,6 +86,49 @@ export interface EmployerOfferDto {
   task: { taskId: string; title: string; deadline: string | null } | null;
 }
 
+// ---- Tworzenie oferty, zadania i rubryki (pracodawca) ----
+/** POST / PUT /api/offers. */
+export interface OfferRequest {
+  title: string;
+  description: string;
+  position: string;
+  city: string;
+  workMode: WorkMode;
+  workDimension: WorkDimension;
+  applicationLimit: number | null;
+  categoryId: string | null;
+}
+
+/** POST /api/offers/{offerId}/task, PUT /api/tasks/{taskId}. */
+export interface TaskRequest {
+  title: string;
+  preliminaryDescription: string;
+  detailedDescription: string;
+  passThreshold: number;
+  timeLimitMinutes: number;
+  deadline: string | null;
+  responseFormat: FileFormat[];
+  maxFileSizeBytes: number;
+  skillIds: string[];
+}
+
+/** Zadanie widziane przez właściciela: podgląd + szczegółowa treść. */
+export interface TaskOwnerDto extends TaskPreviewDto {
+  detailedDescription: string;
+}
+
+export interface RubricCriterionRequest {
+  name: string;
+  description: string;
+  weight: number;
+  sortOrder: number;
+  levels: RubricLevelPreviewDto[];
+}
+
+export interface RubricRequest {
+  criteria: RubricCriterionRequest[];
+}
+
 // ---- Słowniki ----
 export interface CategoryDto {
   categoryId: string;

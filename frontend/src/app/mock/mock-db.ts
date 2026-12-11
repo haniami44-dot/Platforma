@@ -4,6 +4,13 @@
   EmployerOfferDto,
   EmployerProfileDto,
   EmployerProfileRequest,
+  OfferRequest,
+  RubricCriterionPreviewDto,
+  RubricCriterionRequest,
+  RubricRequest,
+  TaskOwnerDto,
+  TaskPreviewDto,
+  TaskRequest,
   EvaluationDto,
   OfferDto,
   StartApplicationResponse,
@@ -45,6 +52,9 @@ interface MockState {
   declaredSkills: { skillId: string; declaredLevel: SkillLevel }[];
   /** Profil firmy (konto pracodawcy). Student i pracodawca wzajemnie się wykluczają. */
   employer: EmployerProfileDto | null;
+  /** Oferty pracodawcy (null = jeszcze nie zasiane danymi przykładowymi) i szczegółowe treści zadań. */
+  employerOffers: OfferDto[] | null;
+  taskDetails: Record<string, string>;
 }
 
 const KEY = 'mock.db';
@@ -56,6 +66,8 @@ const emptyState = (): MockState => ({
   evaluations: {},
   declaredSkills: [],
   employer: null,
+  employerOffers: null,
+  taskDetails: {},
 });
 
 /**
@@ -219,9 +231,9 @@ export function putEmployer(body: Partial<EmployerProfileRequest> | null): MockR
 
 /** GET /employers/me/offers: oferty pracodawcy we wszystkich statusach (filtr `status`, paginacja). */
 export function getEmployerOffers(status: string | null, page = 1, pageSize = 20): MockResult {
-  const { employer } = load();
-  if (!employer) return fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
-  const filtered = MOCK_EMPLOYER_OFFERS.filter((o) => !status || o.status === status)
+  const state = load();
+  if (!state.employer) return fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
+  const filtered = ownOffers(state).filter((o) => !status || o.status === status)
     .map(toEmployerOffer)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const items: EmployerOfferDto[] = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -230,9 +242,247 @@ export function getEmployerOffers(status: string | null, page = 1, pageSize = 20
 
 /** GET /offers/{id} dla właściciela: także oferty Draft i Closed (nazwa firmy z profilu pracodawcy). */
 export function getOwnOffer(offerId: string): OfferDto | undefined {
-  const { employer } = load();
-  const offer = employer ? MOCK_EMPLOYER_OFFERS.find((o) => o.offerId === offerId) : undefined;
-  return offer && employer ? { ...offer, employer: { companyName: employer.companyName } } : undefined;
+  const state = load();
+  const offer = state.employer ? ownOffers(state).find((o) => o.offerId === offerId) : undefined;
+  return offer && state.employer ? { ...offer, employer: { companyName: state.employer.companyName } } : undefined;
+}
+
+// ---- Tworzenie oferty, zadania i rubryki (pracodawca) ----
+
+/** Oferty pracodawcy: przy pierwszym użyciu kopia danych przykładowych, potem edytowalna. */
+function ownOffers(state: MockState): OfferDto[] {
+  state.employerOffers ??= structuredClone(MOCK_EMPLOYER_OFFERS);
+  return state.employerOffers;
+}
+
+const FORMATS = ['pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'zip', 'txt'];
+const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
+
+function validateOffer(b: Partial<OfferRequest> | null): Record<string, string[]> {
+  const d: Record<string, string[]> = {};
+  if (!text(b?.title)) d['title'] = ['Tytuł jest wymagany.'];
+  if (!text(b?.position)) d['position'] = ['Stanowisko jest wymagane.'];
+  if (!text(b?.description)) d['description'] = ['Opis jest wymagany.'];
+  if (!text(b?.city)) d['city'] = ['Lokalizacja jest wymagana.'];
+  if (!['Remote', 'Hybrid', 'OnSite'].includes(b?.workMode as string)) d['workMode'] = ['Wybierz tryb pracy.'];
+  if (!['FullTime', 'PartTime', 'Internship'].includes(b?.workDimension as string)) d['workDimension'] = ['Wybierz wymiar pracy.'];
+  const limit = b?.applicationLimit;
+  if (limit != null && !(Number.isInteger(limit) && limit > 0)) d['applicationLimit'] = ['Limit musi być dodatnią liczbą całkowitą.'];
+  if (b?.categoryId && !MOCK_CATEGORIES.some((c) => c.categoryId === b.categoryId)) d['categoryId'] = ['Nieznana kategoria.'];
+  return d;
+}
+
+function validateTask(b: Partial<TaskRequest> | null): Record<string, string[]> {
+  const d: Record<string, string[]> = {};
+  if (!text(b?.title)) d['title'] = ['Tytuł zadania jest wymagany.'];
+  if (!text(b?.preliminaryDescription)) d['preliminaryDescription'] = ['Opis wstępny jest wymagany.'];
+  if (!text(b?.detailedDescription)) d['detailedDescription'] = ['Treść zadania jest wymagana.'];
+  const pass = b?.passThreshold;
+  if (typeof pass !== 'number' || pass < 0 || pass > 100) d['passThreshold'] = ['Próg musi mieścić się w zakresie 0–100.'];
+  const minutes = b?.timeLimitMinutes;
+  if (!(Number.isInteger(minutes) && (minutes as number) > 0)) d['timeLimitMinutes'] = ['Limit czasu musi być dodatni.'];
+  if (b?.deadline != null && Number.isNaN(Date.parse(b.deadline))) d['deadline'] = ['Niepoprawny termin.'];
+  const formats = b?.responseFormat;
+  if (!Array.isArray(formats) || formats.length === 0 || formats.some((f) => !FORMATS.includes(f))) {
+    d['responseFormat'] = ['Wybierz co najmniej jeden dozwolony format.'];
+  }
+  const size = b?.maxFileSizeBytes;
+  if (typeof size !== 'number' || size < 1 || size > 10_485_760) d['maxFileSizeBytes'] = ['Limit pliku: od 1 do 10485760 bajtów.'];
+  const skills = b?.skillIds;
+  if (!Array.isArray(skills) || skills.length === 0 || skills.some((id) => !MOCK_SKILLS.some((s) => s.skillId === id))) {
+    d['skillIds'] = ['Wybierz co najmniej jedną umiejętność z listy.'];
+  }
+  return d;
+}
+
+/** Wspólna reguła rubryki (PUT rubryki i publikacja): niepusta, 4 poziomy 0-3, pełne opisy, suma wag 100. */
+function rubricProblem(criteria: RubricCriterionRequest[] | RubricCriterionPreviewDto[] | undefined): string | null {
+  if (!Array.isArray(criteria) || criteria.length === 0) return 'Rubryka musi mieć co najmniej jedno kryterium.';
+  for (const c of criteria) {
+    if (!text(c.name) || !text(c.description)) return 'Każde kryterium musi mieć nazwę i opis.';
+    const numbers = (c.levels ?? []).map((l) => l.levelNumber).sort();
+    if (numbers.length !== 4 || numbers.some((n, i) => n !== i) || c.levels.some((l) => !text(l.description))) {
+      return 'Każde kryterium musi mieć dokładnie 4 opisane poziomy (0–3).';
+    }
+    if (!(typeof c.weight === 'number' && c.weight > 0)) return 'Waga kryterium musi być większa od zera.';
+  }
+  if (criteria.reduce((sum, c) => sum + c.weight, 0) !== 100) return 'Suma wag kryteriów musi wynosić 100.';
+  return null;
+}
+
+function findTask(state: MockState, taskId: string): { offer: OfferDto; task: TaskPreviewDto } | undefined {
+  for (const offer of ownOffers(state)) {
+    if (offer.taskPreview?.taskId === taskId) return { offer, task: offer.taskPreview };
+  }
+  return undefined;
+}
+
+const toOwnerTask = (state: MockState, task: TaskPreviewDto): TaskOwnerDto => ({
+  ...task,
+  detailedDescription: state.taskDetails[task.taskId] ?? detailedDescription(task.title),
+});
+
+function taskFromRequest(taskId: string, body: TaskRequest, rubric: RubricCriterionPreviewDto[]): TaskPreviewDto {
+  return {
+    taskId,
+    title: body.title.trim(),
+    preliminaryDescription: body.preliminaryDescription.trim(),
+    timeLimitMinutes: body.timeLimitMinutes,
+    deadline: body.deadline,
+    responseFormat: body.responseFormat,
+    maxFileSizeBytes: body.maxFileSizeBytes,
+    maxFiles: 3,
+    passThreshold: body.passThreshold,
+    skills: body.skillIds.map((id) => {
+      const s = MOCK_SKILLS.find((x) => x.skillId === id)!;
+      return { skillId: s.skillId, name: s.name };
+    }),
+    rubricPreview: rubric,
+  };
+}
+
+const requireApproved = (state: MockState, approved: boolean): MockResult | null =>
+  !state.employer
+    ? fail(403, 'FORBIDDEN', 'Brak profilu pracodawcy.')
+    : !state.employer.isApproved || !approved
+      ? fail(403, 'FORBIDDEN', 'Konto pracodawcy nie zostało jeszcze zatwierdzone.')
+      : null;
+
+/** POST /offers: tworzy ofertę w statusie Draft (tylko zatwierdzony pracodawca). */
+export function createOffer(body: Partial<OfferRequest> | null, approved = true): MockResult {
+  const state = load();
+  const denied = requireApproved(state, approved);
+  if (denied) return denied;
+  const details = validateOffer(body);
+  if (Object.keys(details).length > 0) return fail(400, 'VALIDATION_ERROR', 'Niepoprawne dane.', details);
+
+  const b = body as OfferRequest;
+  const category = MOCK_CATEGORIES.find((c) => c.categoryId === b.categoryId);
+  const offer: OfferDto = {
+    offerId: uid(),
+    title: b.title.trim(),
+    description: b.description.trim(),
+    position: b.position.trim(),
+    city: b.city.trim(),
+    workMode: b.workMode,
+    workDimension: b.workDimension,
+    status: 'Draft',
+    applicationLimit: b.applicationLimit ?? null,
+    applicationsCount: 0,
+    applicationLimitReached: false,
+    createdAt: new Date().toISOString(),
+    employer: { companyName: state.employer!.companyName },
+    category: category ? { categoryId: category.categoryId, name: category.name } : null,
+    taskPreview: null,
+  };
+  ownOffers(state).push(offer);
+  save(state);
+  return ok(offer, 201);
+}
+
+/** PUT /offers/{id}: edycja własnej oferty (w mocku tylko szkic). */
+export function updateOffer(offerId: string, body: Partial<OfferRequest> | null): MockResult {
+  const state = load();
+  const offer = state.employer ? ownOffers(state).find((o) => o.offerId === offerId) : undefined;
+  if (!offer) return fail(404, 'NOT_FOUND', 'Oferta nie istnieje.');
+  if (offer.status !== 'Draft') return fail(409, 'INVALID_APPLICATION_STATE', 'Opublikowanej oferty nie można edytować.');
+  const details = validateOffer(body);
+  if (Object.keys(details).length > 0) return fail(400, 'VALIDATION_ERROR', 'Niepoprawne dane.', details);
+
+  const b = body as OfferRequest;
+  const category = MOCK_CATEGORIES.find((c) => c.categoryId === b.categoryId);
+  Object.assign(offer, {
+    title: b.title.trim(),
+    description: b.description.trim(),
+    position: b.position.trim(),
+    city: b.city.trim(),
+    workMode: b.workMode,
+    workDimension: b.workDimension,
+    applicationLimit: b.applicationLimit ?? null,
+    category: category ? { categoryId: category.categoryId, name: category.name } : null,
+  });
+  save(state);
+  return ok(offer);
+}
+
+/** POST /offers/{id}/task: jedno zadanie na ofertę (409 TASK_ALREADY_EXISTS). */
+export function createTask(offerId: string, body: Partial<TaskRequest> | null): MockResult {
+  const state = load();
+  const offer = state.employer ? ownOffers(state).find((o) => o.offerId === offerId) : undefined;
+  if (!offer) return fail(404, 'NOT_FOUND', 'Oferta nie istnieje.');
+  if (offer.taskPreview) return fail(409, 'TASK_ALREADY_EXISTS', 'Ta oferta ma już zadanie.');
+  const details = validateTask(body);
+  if (Object.keys(details).length > 0) return fail(400, 'VALIDATION_ERROR', 'Niepoprawne dane.', details);
+
+  const b = body as TaskRequest;
+  const taskId = uid();
+  offer.taskPreview = taskFromRequest(taskId, b, []);
+  state.taskDetails[taskId] = b.detailedDescription.trim();
+  save(state);
+  return ok(toOwnerTask(state, offer.taskPreview), 201);
+}
+
+/** GET /tasks/{id} dla właściciela (z szczegółową treścią). */
+export function getTask(taskId: string): MockResult {
+  const state = load();
+  const found = state.employer ? findTask(state, taskId) : undefined;
+  return found ? ok(toOwnerTask(state, found.task)) : fail(404, 'NOT_FOUND', 'Zadanie nie istnieje.');
+}
+
+/** PUT /tasks/{id}: edycja zadania (w mocku tylko dla szkicu oferty). Rubryka zostaje bez zmian. */
+export function updateTask(taskId: string, body: Partial<TaskRequest> | null): MockResult {
+  const state = load();
+  const found = state.employer ? findTask(state, taskId) : undefined;
+  if (!found) return fail(404, 'NOT_FOUND', 'Zadanie nie istnieje.');
+  if (found.offer.status !== 'Draft') return fail(409, 'INVALID_APPLICATION_STATE', 'Zadania opublikowanej oferty nie można edytować.');
+  const details = validateTask(body);
+  if (Object.keys(details).length > 0) return fail(400, 'VALIDATION_ERROR', 'Niepoprawne dane.', details);
+
+  const b = body as TaskRequest;
+  found.offer.taskPreview = taskFromRequest(taskId, b, found.task.rubricPreview);
+  state.taskDetails[taskId] = b.detailedDescription.trim();
+  save(state);
+  return ok(toOwnerTask(state, found.offer.taskPreview));
+}
+
+/** PUT /tasks/{id}/rubric: zastępuje rubrykę (walidacja jak w kontrakcie, sekcja 8). */
+export function putRubric(taskId: string, body: Partial<RubricRequest> | null): MockResult {
+  const state = load();
+  const found = state.employer ? findTask(state, taskId) : undefined;
+  if (!found) return fail(404, 'NOT_FOUND', 'Zadanie nie istnieje.');
+  if (found.offer.status !== 'Draft') return fail(409, 'INVALID_APPLICATION_STATE', 'Rubryki opublikowanej oferty nie można edytować.');
+  const problem = rubricProblem(body?.criteria);
+  if (problem) return fail(400, 'VALIDATION_ERROR', problem, { criteria: [problem] });
+
+  found.task.rubricPreview = body!.criteria!.map((c, i) => ({
+    criterionId: uid(),
+    name: c.name.trim(),
+    description: c.description.trim(),
+    weight: c.weight,
+    sortOrder: i + 1,
+    levels: [...c.levels].sort((a, b) => a.levelNumber - b.levelNumber).map((l) => ({ levelNumber: l.levelNumber, description: l.description.trim() })),
+  }));
+  save(state);
+  return ok({ taskId, criteria: found.task.rubricPreview });
+}
+
+/** POST /offers/{id}/publish: Draft -> Open, wymaga kompletnego zadania, rubryki i zatwierdzonego konta. */
+export function publishOffer(offerId: string, approved = true): MockResult {
+  const state = load();
+  const denied = requireApproved(state, approved);
+  if (denied) return denied;
+  const offer = ownOffers(state).find((o) => o.offerId === offerId);
+  if (!offer) return fail(404, 'NOT_FOUND', 'Oferta nie istnieje.');
+  if (offer.status !== 'Draft') return fail(409, 'INVALID_APPLICATION_STATE', 'Ta oferta nie jest szkicem.');
+  const problem = !offer.taskPreview
+    ? 'Oferta musi mieć zadanie.'
+    : offer.taskPreview.skills.length === 0
+      ? 'Zadanie musi mieć co najmniej jedną umiejętność.'
+      : rubricProblem(offer.taskPreview.rubricPreview);
+  if (problem) return fail(400, 'VALIDATION_ERROR', problem, { offer: [problem] });
+  offer.status = 'Open';
+  save(state);
+  return ok(offer);
 }
 
 /** POST /tasks/{taskId}/applications */
@@ -442,4 +692,5 @@ export function getApplication(applicationId: string): MockResult {
   };
   return ok(detail);
 }
+
 

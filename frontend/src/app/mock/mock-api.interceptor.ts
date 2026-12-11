@@ -60,6 +60,7 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   const protectedRoute =
     path === '/users/me' || path === '/students/me' || path === '/students/me/skills' ||
     path === '/employers/me' || path === '/employers/me/offers' ||
+    path === '/offers' || /^\/offers\/[^/]+\/(publish|task)$/.test(path) || /^\/tasks\/[^/]+(\/rubric)?$/.test(path) ||
     path === '/applications/me' ||
     path.startsWith('/applications/') || path.startsWith('/submissions/') ||
     /^\/tasks\/[^/]+\/applications$/.test(path);
@@ -70,6 +71,23 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     if (method === 'GET' && path === '/users/me') return result(db.getMe());
     if (method === 'GET' && path === '/students/me') return result(db.getStudent());
     if (method === 'PUT' && path === '/students/me') return result(db.putStudent(req.body as never));
+    // Tworzenie oferty, zadania i rubryki (pracodawca). ?mock=unapproved blokuje tworzenie i publikację.
+    const approved = mode !== 'unapproved';
+    if (method === 'POST' && path === '/offers') return result(db.createOffer(req.body as never, approved));
+    const ownOfferMatch = /^\/offers\/([^/]+)(?:\/(publish|task))?$/.exec(path);
+    if (ownOfferMatch) {
+      const [, offerId, action] = ownOfferMatch;
+      if (method === 'PUT' && !action) return result(db.updateOffer(offerId, req.body as never));
+      if (method === 'POST' && action === 'publish') return result(db.publishOffer(offerId, approved));
+      if (method === 'POST' && action === 'task') return result(db.createTask(offerId, req.body as never));
+    }
+    const taskMatch = /^\/tasks\/([^/]+)(\/rubric)?$/.exec(path);
+    if (taskMatch) {
+      const [, taskId, rubric] = taskMatch;
+      if (method === 'GET' && !rubric) return result(db.getTask(taskId));
+      if (method === 'PUT' && !rubric) return result(db.updateTask(taskId, req.body as never));
+      if (method === 'PUT' && rubric) return result(db.putRubric(taskId, req.body as never));
+    }
     // ?mock=unapproved: konto pracodawcy czeka na zatwierdzenie (isApproved: false).
     const approval = (r: db.MockResult): db.MockResult =>
       mode === 'unapproved' && r.status === 200 ? { ...r, body: { ...(r.body as object), isApproved: false } } : r;
@@ -101,4 +119,5 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   console.warn(`[Mock API] Brak mocka dla ${method} ${path}`);
   return error(404, 'NOT_FOUND', `Brak mocka dla ${method} ${path}`);
 };
+
 

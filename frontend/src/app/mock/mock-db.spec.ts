@@ -1,4 +1,4 @@
-﻿import { MOCK_OFFERS } from './mock-data';
+﻿import { MOCK_OFFERS, MOCK_SKILLS } from './mock-data';
 import * as db from './mock-db';
 
 const openTaskId = () => MOCK_OFFERS.find((o) => !o.applicationLimitReached)!.taskPreview!.taskId;
@@ -94,6 +94,52 @@ describe('mock-db (konto, profil, aplikacje)', () => {
     expect(db.getOwnOffer('nie-ma')).toBeUndefined();
   });
 
+  it('pracodawca: oferta -> zadanie -> rubryka -> publikacja z walidacją', () => {
+    db.getMe();
+    db.putEmployer({ companyName: 'Firma', recruiterFirstName: 'Anna', recruiterLastName: 'Nowak' });
+    const offerBody = {
+      title: 'Junior QA', position: 'Tester', description: 'Opis', city: 'Łódź',
+      workMode: 'Remote' as const, workDimension: 'Internship' as const, applicationLimit: 10, categoryId: null,
+    };
+    expect(db.createOffer({ ...offerBody, title: ' ' }).status).toBe(400);
+    expect(db.createOffer(offerBody, false).status).toBe(403);
+    const created = db.createOffer(offerBody);
+    expect(created.status).toBe(201);
+    const offerId = (created.body as { offerId: string; status: string }).offerId;
+    expect((created.body as { status: string }).status).toBe('Draft');
+
+    // publikacja bez zadania i rubryki jest niemożliwa
+    expect(db.publishOffer(offerId).status).toBe(400);
+
+    const skillId = MOCK_SKILLS[0].skillId;
+    const taskBody = {
+      title: 'Scenariusze', preliminaryDescription: 'Wstęp', detailedDescription: 'Pełna treść',
+      passThreshold: 60, timeLimitMinutes: 90, deadline: null, responseFormat: ['pdf' as const],
+      maxFileSizeBytes: 10485760, skillIds: [skillId],
+    };
+    expect(db.createTask(offerId, { ...taskBody, responseFormat: [] }).status).toBe(400);
+    const task = db.createTask(offerId, taskBody);
+    expect(task.status).toBe(201);
+    expect(db.createTask(offerId, taskBody).status).toBe(409);
+    const taskId = (task.body as { taskId: string }).taskId;
+    expect((db.getTask(taskId).body as { detailedDescription: string }).detailedDescription).toBe('Pełna treść');
+
+    const levels = (p: string) => [0, 1, 2, 3].map((n) => ({ levelNumber: n as 0 | 1 | 2 | 3, description: p + n }));
+    const criterion = (weight: number) => ({ name: 'K', description: 'Opis', weight, sortOrder: 1, levels: levels('p') });
+    expect(db.putRubric(taskId, { criteria: [criterion(60)] }).status).toBe(400); // suma wag != 100
+    expect(db.putRubric(taskId, { criteria: [{ ...criterion(100), levels: levels('p').slice(0, 3) }] }).status).toBe(400);
+    expect(db.publishOffer(offerId).status).toBe(400); // nadal bez rubryki
+
+    expect(db.putRubric(taskId, { criteria: [criterion(60), criterion(40)] }).status).toBe(200);
+    expect(db.publishOffer(offerId, false).status).toBe(403);
+    expect(db.publishOffer(offerId).status).toBe(200);
+
+    // po publikacji edycja jest zablokowana, a oferta jest na liście jako Open
+    expect(db.updateOffer(offerId, offerBody).status).toBe(409);
+    expect(db.updateTask(taskId, taskBody).status).toBe(409);
+    expect(db.getOwnOffer(offerId)?.status).toBe('Open');
+    expect((db.getEmployerOffers('Open').body as { totalCount: number }).totalCount).toBe(4);
+  });
   it('student nie założy profilu pracodawcy', () => {
     db.getMe();
     db.putStudent(profile);
@@ -131,4 +177,5 @@ describe('mock-db (konto, profil, aplikacje)', () => {
     expect(detail.detailedDescription).toBeNull();
   });
 });
+
 
