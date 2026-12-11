@@ -17,6 +17,13 @@
   padding: 10px 22px;
   border-color: var(--navy);
   background: var(--navy);
+
+  &[disabled] {
+    border-color: #c3ccd8;
+    background: #c3ccd8;
+    color: #6b7686;
+    cursor: not-allowed;
+  }
 }
 
 .facts {

@@ -1,5 +1,7 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 import { DictionariesService } from '../../core/api/dictionaries.service';
 import { toUserMessage } from '../../core/api/api-error';
@@ -14,6 +16,7 @@ import {
 } from '../../core/models/api.models';
 import { WORK_DIMENSION_LABELS, WORK_MODE_LABELS } from '../../shared/labels';
 import { OfferCard } from './offer-card';
+import { OffersQuery } from './offers-query';
 
 const PAGE_SIZE = 6;
 
@@ -28,7 +31,12 @@ export class OffersPage implements OnInit {
   private readonly offersApi = inject(OffersService);
   private readonly dictionaries = inject(DictionariesService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly query = inject(OffersQuery);
   private request?: Subscription;
+  /** Filtry odpowiadające aktualnemu adresowi (do wykrycia, czy zmiana filtra zmieni adres). */
+  private urlKey = '';
 
   // Opcje filtrów
   protected readonly workModes = Object.entries(WORK_MODE_LABELS) as [WorkMode, string][];
@@ -69,6 +77,11 @@ export class OffersPage implements OnInit {
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => this.request?.unsubscribe());
+    // Filtry żyją w adresie (?q=…&category=…&page=…): lista odtwarza je po powrocie ze szczegółów oferty.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.restore(params);
+      this.load();
+    });
     // Słowniki są tylko dodatkiem do filtrów - ich błąd nie blokuje listy ofert.
     forkJoin([this.dictionaries.categories(), this.dictionaries.skills()]).subscribe({
       next: ([categories, skills]) => {
@@ -77,13 +90,59 @@ export class OffersPage implements OnInit {
       },
       error: () => undefined,
     });
-    this.load();
   }
 
   /** Zmiana filtra: wraca na pierwszą stronę i pobiera ofertę od nowa. */
   protected apply(): void {
     this.page.set(1);
-    this.load();
+    this.pushUrl();
+  }
+
+  /** Filtry jako parametry adresu (puste wartości pomijamy). */
+  private toParams(): Params {
+    const skills = this.skillIds();
+    return {
+      q: this.search().trim() || null,
+      city: this.city().trim() || null,
+      category: this.categoryId() || null,
+      mode: this.workMode() || null,
+      dimension: this.workDimension() || null,
+      skills: skills.length > 0 ? skills.join(',') : null,
+      page: this.page() > 1 ? this.page() : null,
+    };
+  }
+
+  /** Odtwarza filtry z adresu (np. po powrocie ze szczegółów oferty). */
+  private restore(params: ParamMap): void {
+    this.search.set(params.get('q') ?? '');
+    this.city.set(params.get('city') ?? '');
+    this.categoryId.set(params.get('category') ?? '');
+    const mode = params.get('mode') as WorkMode | null;
+    this.workMode.set(mode && mode in WORK_MODE_LABELS ? mode : '');
+    const dimension = params.get('dimension') as WorkDimension | null;
+    this.workDimension.set(dimension && dimension in WORK_DIMENSION_LABELS ? dimension : '');
+    this.skillIds.set((params.get('skills') ?? '').split(',').filter(Boolean));
+    this.page.set(Math.max(1, Math.floor(Number(params.get('page'))) || 1));
+    this.urlKey = JSON.stringify(this.toParams());
+    this.query.params.set(this.ownParams());
+  }
+
+  private ownParams(): Params {
+    return Object.fromEntries(Object.entries(this.toParams()).filter(([, v]) => v !== null));
+  }
+
+  /**
+   * Zapisuje filtry w adresie (bez nowego wpisu w historii); zmiana adresu uruchamia ponowne
+   * pobranie ofert. Gdy adres się nie zmienia (np. ponowne „Szukaj"), odświeżamy listę od razu.
+   * Pozostałe parametry (np. ?mock=…) zostają.
+   */
+  private pushUrl(): void {
+    const key = JSON.stringify(this.toParams());
+    if (key === this.urlKey) {
+      this.load();
+      return;
+    }
+    void this.router.navigate([], { queryParams: this.toParams(), queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected onCategoryChange(id: string): void {
@@ -111,7 +170,7 @@ export class OffersPage implements OnInit {
 
   protected goToPage(page: number): void {
     this.page.set(page);
-    this.load();
+    this.pushUrl();
   }
 
   protected load(): void {

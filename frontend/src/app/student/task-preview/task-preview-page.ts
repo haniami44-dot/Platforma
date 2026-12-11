@@ -8,6 +8,7 @@ import { OffersService } from '../../core/api/offers.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ApplicationStatus } from '../../core/models/api.models';
 import { StateMessage } from '../../shared/state-message';
+import { OffersQuery } from '../offers/offers-query';
 import { formatDateTime, formatFileFormats, formatFileSize, formatMinutes } from '../../shared/labels';
 
 /**
@@ -25,6 +26,11 @@ export class TaskPreviewPage {
   private readonly api = inject(OffersService);
   private readonly applicationsApi = inject(ApplicationsService);
   private readonly auth = inject(AuthService);
+  /** Filtry listy ofert - link „Wróć do ofert" je zachowuje. */
+  protected readonly listQuery = inject(OffersQuery).params;
+
+  /** Konto pracodawcy nie aplikuje na zadania - przycisk „Aplikuj" jest dla niego nieaktywny. */
+  protected readonly isEmployer = computed(() => this.auth.user()?.profileType === 'Employer');
 
   /** Parametr trasy `oferty/:offerId/zadanie`. */
   readonly offerId = input.required<string>();
@@ -43,7 +49,7 @@ export class TaskPreviewPage {
    * stan przycisku. Błąd pobierania ignorujemy: wtedy działa domyślny przycisk „Aplikuj”.
    */
   private readonly myApplications = rxResource({
-    params: () => (this.auth.isLoggedIn() ? true : undefined),
+    params: () => (this.auth.isLoggedIn() && !this.isEmployer() ? true : undefined),
     stream: () => this.applicationsApi.mine(),
   });
 

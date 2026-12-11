@@ -186,6 +186,7 @@ describe('mock-db (zgłoszenia i ocenianie po stronie pracodawcy)', () => {
     submissionId: string | null;
     percentageResult: number | null;
     isLate: boolean | null;
+    invitedToNextStage: boolean;
     student: { firstName: string };
   };
   type Level = { levelNumber: number; criterionLevelId: string };

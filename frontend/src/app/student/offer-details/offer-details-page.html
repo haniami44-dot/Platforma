@@ -1,11 +1,11 @@
-<a class="back-link" routerLink="/oferty">← Wróć do ofert</a>
+<a class="back-link" routerLink="/oferty" [queryParams]="listQuery()">← Wróć do ofert</a>
 
 @if (offer.isLoading()) {
   <app-state-message kind="loading" text="Ładowanie oferty…" />
 } @else if (offer.error()) {
   <app-state-message kind="error" [text]="errorText()">
     <button type="button" class="btn btn--primary" (click)="offer.reload()">Spróbuj ponownie</button>
-    <a class="btn" routerLink="/oferty">Wróć do listy ofert</a>
+    <a class="btn" routerLink="/oferty" [queryParams]="listQuery()">Wróć do listy ofert</a>
   </app-state-message>
 } @else if (offer.value(); as o) {
   <article class="panel">

@@ -1,11 +1,11 @@
 @if (offer.isLoading()) {
-  <a class="back-link" routerLink="/oferty">← Wróć do ofert</a>
+  <a class="back-link" routerLink="/oferty" [queryParams]="listQuery()">← Wróć do ofert</a>
   <app-state-message kind="loading" text="Ładowanie zadania…" />
 } @else if (offer.error()) {
-  <a class="back-link" routerLink="/oferty">← Wróć do ofert</a>
+  <a class="back-link" routerLink="/oferty" [queryParams]="listQuery()">← Wróć do ofert</a>
   <app-state-message kind="error" [text]="errorText()">
     <button type="button" class="btn btn--primary" (click)="offer.reload()">Spróbuj ponownie</button>
-    <a class="btn" routerLink="/oferty">Wróć do listy ofert</a>
+    <a class="btn" routerLink="/oferty" [queryParams]="listQuery()">Wróć do listy ofert</a>
   </app-state-message>
 } @else if (offer.value(); as o) {
   <a class="back-link" [routerLink]="['/oferty', o.offerId]">← Wróć do oferty</a>
@@ -89,7 +89,9 @@
 
       <div class="cta">
         <ng-container [ngTemplateOutlet]="applyAction" />
-        @if (o.applicationLimitReached && !existing()) {
+        @if (isEmployer()) {
+          <p class="muted">Aplikować na zadania mogą tylko konta studentów.</p>
+        } @else if (o.applicationLimitReached && !existing()) {
           <p class="muted">Do tej oferty nie można już aplikować.</p>
         }
       </div>
@@ -97,7 +99,10 @@
       <!-- Przycisk zależny od stanu: aplikacja istnieje / limit osiągnięty / można aplikować.
            Niezalogowany użytkownik trafia na /logowanie (guard trasy zachowuje powrót do zadania). -->
       <ng-template #applyAction>
-        @if (existing(); as app) {
+        @if (isEmployer()) {
+          <button type="button" class="btn btn--primary btn--cta" disabled
+            title="Aplikować na zadania mogą tylko studenci">Aplikuj z zadaniem</button>
+        } @else if (existing(); as app) {
           <a class="btn btn--primary btn--cta" [routerLink]="['/aplikacje', app.applicationId]">
             {{ existingLabels[app.status] }}
           </a>

@@ -30,6 +30,16 @@ import { StateMessage } from '../../shared/state-message';
         <h1>{{ isNew() ? 'Uzupełnij profil firmy' : 'Profil firmy' }}</h1>
         @if (isNew()) {
           <p class="lead">Podaj dane firmy i rekrutera, aby korzystać z panelu pracodawcy.</p>
+          <!-- Rola nie jest jeszcze zapisana, więc można wrócić do profilu studenta. -->
+          <fieldset class="roles">
+            <legend>Jak chcesz korzystać z platformy?</legend>
+            <label class="role">
+              <input type="radio" name="role" (change)="chooseStudent()" /> Student
+            </label>
+            <label class="role role--active">
+              <input type="radio" name="role" checked /> Pracodawca
+            </label>
+          </fieldset>
         } @else {
           <p class="approval" [class.approval--ok]="isApproved()">
             {{ isApproved() ? 'Konto zatwierdzone: możesz publikować oferty.' : 'Konto czeka na zatwierdzenie. Publikowanie ofert będzie możliwe po zatwierdzeniu.' }}
@@ -79,6 +89,10 @@ import { StateMessage } from '../../shared/state-message';
     .form { max-width: 640px; margin: 16px auto; display: flex; flex-direction: column; gap: 14px; }
     h1 { margin: 0; font-size: 24px; }
     h2 { margin: 8px 0 0; font-size: 16px; }
+    .roles { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; border: 0; }
+    .roles legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 600; }
+    .role { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border: 2px solid var(--blue); border-radius: 12px; font-size: 14px; cursor: pointer; }
+    .role--active { background: #eef5ff; font-weight: 600; }
     .lead, .hint { margin: 0; color: var(--muted); font-size: 13px; }
     .approval { margin: 0; padding: 10px 14px; border-radius: 12px; background: #fff3cd; color: #7a5a00; font-size: 13px; }
     .approval--ok { background: #e6f6ec; color: #1d6b3a; }
@@ -161,6 +175,11 @@ export class EmployerProfilePage implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  /** Wybór roli studenta (tylko przed zapisem profilu firmy): wracamy do formularza profilu studenta. */
+  protected chooseStudent(): void {
+    void this.router.navigate(['/profil/uzupelnij']);
   }
 
   protected edit(field: { set(value: string): void }, value: string): void {

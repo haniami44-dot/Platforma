@@ -3,6 +3,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toUserMessage } from '../../core/api/api-error';
 import { OffersService } from '../../core/api/offers.service';
+import { OffersQuery } from '../offers/offers-query';
 import { StateMessage } from '../../shared/state-message';
 import { WORK_DIMENSION_LABELS, WORK_MODE_LABELS, formatMinutes } from '../../shared/labels';
 
@@ -15,6 +16,8 @@ import { WORK_DIMENSION_LABELS, WORK_MODE_LABELS, formatMinutes } from '../../sh
 })
 export class OfferDetailsPage {
   private readonly api = inject(OffersService);
+  /** Filtry listy ofert - link „Wróć do ofert" je zachowuje. */
+  protected readonly listQuery = inject(OffersQuery).params;
 
   /** Parametr trasy `oferty/:offerId` (withComponentInputBinding). */
   readonly offerId = input.required<string>();
