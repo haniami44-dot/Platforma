@@ -12,6 +12,19 @@
       [ngModel]="search()"
       (ngModelChange)="search.set($event)"
     />
+    <!-- Ten sam stan (categoryId) co filtr „Kategoria” w lewym panelu. -->
+    <select
+      class="searchbar__field"
+      name="category"
+      aria-label="Kategoria"
+      [ngModel]="categoryId()"
+      (ngModelChange)="onCategoryChange($event)"
+    >
+      <option value="">Kategoria</option>
+      @for (category of categories(); track category.categoryId) {
+        <option [value]="category.categoryId">{{ category.name }}</option>
+      }
+    </select>
     <input
       class="searchbar__field"
       type="text"

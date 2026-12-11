@@ -1,0 +1,68 @@
+:host { display: block; }
+
+.timer {
+  position: sticky;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-radius: 18px;
+  background: var(--navy);
+  color: #fff;
+
+  &__label { font-size: 13px; font-weight: 600; }
+  &__value { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  &--low { background: #b45309; }
+  &--over { background: #9b1c1c; }
+}
+
+.section { margin-top: 24px; h2 { margin: 0 0 8px; font-size: 18px; } }
+.text { margin: 0; white-space: pre-line; }
+.hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; &--limit { margin-bottom: 8px; } }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  font-weight: 600;
+
+  textarea, input[type='url'] { padding: 9px 12px; border: 2px solid var(--blue); border-radius: 12px; font: inherit; font-weight: 400; }
+  textarea { resize: vertical; }
+}
+
+.filebtn {
+  align-self: flex-start;
+  padding: 8px 18px;
+  border: 2px dashed var(--blue);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px;
+  input { display: none; }
+  &--off { opacity: 0.5; cursor: not-allowed; }
+}
+
+.files {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; border-radius: 10px; background: #f2f6fb; font-weight: 400; }
+  &__name { min-width: 0; overflow-wrap: anywhere; }
+}
+.linkbtn { border: 0; background: none; color: #9b1c1c; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+.err { color: #9b1c1c; font-size: 12px; font-style: normal; font-weight: 500; }
+.alert { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; font-size: 13px;
+  &--warn { background: #fff3cd; color: #7a5a00; }
+  &--err { background: #fdecec; color: #9b1c1c; }
+}
+.confirm { margin-top: 12px; padding: 14px 18px; border: 2px solid var(--navy); border-radius: 16px; p { margin: 0 0 12px; } }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn--cta { padding: 10px 26px; border-color: var(--navy); background: var(--navy); }

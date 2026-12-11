@@ -11,6 +11,9 @@ import { AuthService } from '../core/auth/auth.service';
       <a class="logo" routerLink="/oferty" aria-label="Strona główna">LOGO</a>
       <nav class="nav" aria-label="Główna nawigacja">
         <a routerLink="/oferty" routerLinkActive="active">Oferty</a>
+        @if (auth.user()) {
+          <a routerLink="/aplikacje" routerLinkActive="active">Moje rekrutacje</a>
+        }
       </nav>
       <div class="actions">
         <button type="button" class="btn btn--outline" disabled title="Wkrótce">Dla pracodawcy</button>

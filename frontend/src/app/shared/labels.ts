@@ -30,6 +30,13 @@ export function formatDateTime(iso: string): string {
   });
 }
 
+/** Pozostały czas w ms -> "01:05:09" (nie schodzi poniżej zera). */
+export function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
+}
+
 /** 10485760 -> "10 MB". */
 export function formatFileSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`;

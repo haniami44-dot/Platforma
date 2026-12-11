@@ -33,6 +33,46 @@ describe('mock-db (konto, profil, aplikacje)', () => {
     expect((db.applyToTask(fullTaskId()).body as { code: string }).code).toBe('APPLICATION_LIMIT_REACHED');
   });
 
+  it('cykl: start → wysyłka (walidacja plików) → ocena po czasie', () => {
+    db.getMe();
+    db.putStudent(profile);
+    const id = (db.applyToTask(openTaskId()).body as { applicationId: string }).applicationId;
+    const form = (f: File[], link = '') => {
+      const fd = new FormData();
+      if (link) fd.append('link', link);
+      f.forEach((x) => fd.append('files', x));
+      return fd;
+    };
+    // przed startem nie można wysłać
+    expect(db.submitSubmission(id, form([], 'https://x.pl')).status).toBe(409);
+    expect(db.startApplication(id).status).toBe(200);
+    expect(db.startApplication(id).status).toBe(409);
+    const started = db.getApplication(id).body as { endsAt: string; detailedDescription: string };
+    expect(Date.parse(started.endsAt)).toBeGreaterThan(Date.now());
+    expect(started.detailedDescription).toBeTruthy();
+
+    // walidacje
+    expect(db.submitSubmission(id, form([])).status).toBe(400);
+    expect(db.submitSubmission(id, form([new File(['x'], 'a.exe')])).status).toBe(415);
+    const big = new File([new Uint8Array(11 * 1024 * 1024)], 'a.pdf');
+    expect(db.submitSubmission(id, form([big])).status).toBe(413);
+
+    const ok = db.submitSubmission(id, form([new File(['x'], 'a.pdf')], 'https://x.pl'));
+    expect(ok.status).toBe(201);
+    expect(db.submitSubmission(id, form([], 'https://x.pl')).status).toBe(409);
+    const sub = ok.body as { submissionId: string; submittedAt: string };
+    expect(db.getEvaluation(sub.submissionId).status).toBe(404); // jeszcze nie oceniono
+
+    // po upływie czasu "pracodawca" ocenia: 40 + 13.33 + 13.33 + 6.67 = 73.33
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse(sub.submittedAt) + db.MOCK_EVALUATION_DELAY_MS + 1000);
+    const evaluation = db.getEvaluation(sub.submissionId).body as { percentageResult: number; isPassed: boolean };
+    vi.useRealTimers();
+    expect(evaluation.percentageResult).toBe(73.33);
+    expect(evaluation.isPassed).toBe(true);
+    expect((db.getApplication(id).body as { status: string }).status).toBe('ProcessFinished');
+  });
+
   it('szczegóły aplikacji nie ujawniają treści zadania przed startem', () => {
     db.getMe();
     db.putStudent(profile);

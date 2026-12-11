@@ -27,6 +27,13 @@ export const routes: Routes = [
     loadComponent: () => import('./student/apply/apply-page').then((m) => m.ApplyPage),
   },
   {
+    path: 'aplikacje',
+    title: 'Moje rekrutacje',
+    canActivate: [accessGuard({ requireProfile: true })],
+    loadComponent: () =>
+      import('./student/my-applications/my-applications-page').then((m) => m.MyApplicationsPage),
+  },
+  {
     path: 'aplikacje/:applicationId',
     title: 'Zgłoszenie',
     canActivate: [accessGuard({ requireProfile: true })],
@@ -45,6 +52,5 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./student/profile/profile-form-page').then((m) => m.ProfileFormPage),
   },
-  // Kolejne ekrany studenta: aplikacje (Moje rekrutacje), start zadania, wysyłka, wynik.
   { path: '**', redirectTo: 'oferty' },
 ];

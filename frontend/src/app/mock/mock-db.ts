@@ -1,8 +1,11 @@
 import {
   ApplicationDetailDto,
   ApplicationSummaryDto,
+  EvaluationDto,
   OfferDto,
+  StartApplicationResponse,
   StudentProfileDto,
+  SubmissionDto,
   StudentProfileRequest,
   UserDto,
 } from '../core/models/api.models';
@@ -29,16 +32,25 @@ interface MockState {
   user: UserDto | null;
   student: StudentProfileDto | null;
   applications: ApplicationSummaryDto[];
+  /** Zgłoszenia i oceny, kluczowane identyfikatorem aplikacji / zgłoszenia. */
+  submissions: Record<string, SubmissionDto>;
+  evaluations: Record<string, EvaluationDto>;
 }
 
 const KEY = 'mock.db';
-const EMPTY: MockState = { user: null, student: null, applications: [] };
+const emptyState = (): MockState => ({ user: null, student: null, applications: [], submissions: {}, evaluations: {} });
+
+/** Mock "pracodawcy": ocena pojawia się automatycznie tyle ms po wysłaniu rozwiązania. */
+export const MOCK_EVALUATION_DELAY_MS = 15_000;
+/** Poziomy wybrane przez "pracodawcę" dla kolejnych kryteriów (0-3). */
+const MOCK_LEVELS = [3, 2, 2, 1];
 
 function load(): MockState {
   try {
-    return { ...EMPTY, ...(JSON.parse(sessionStorage.getItem(KEY) ?? '{}') as Partial<MockState>) };
+    const stored = JSON.parse(sessionStorage.getItem(KEY) ?? '{}') as Partial<MockState>;
+    return { ...emptyState(), ...stored };
   } catch {
-    return { ...EMPTY };
+    return emptyState();
   }
 }
 const save = (state: MockState) => sessionStorage.setItem(KEY, JSON.stringify(state));
@@ -137,13 +149,160 @@ export function applyToTask(taskId: string): MockResult {
 
 /** GET /applications/me (najnowsze pierwsze). */
 export function myApplications(): MockResult {
-  const items = [...load().applications].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+  const state = load();
+  settleEvaluations(state);
+  const items = [...state.applications].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
   return ok({ items, page: 1, pageSize: 20, totalCount: items.length });
 }
 
-/** GET /applications/{id}: treść zadania tylko po starcie (tu: dopóki NotStarted jest null). */
+/** Wzór z API_CONTRACT.md (sekcja 9): wynik = suma( waga * poziom / 3 ), zaokrąglony do 2 miejsc. */
+function evaluate(offer: OfferDto, submission: SubmissionDto): EvaluationDto {
+  const task = offer.taskPreview!;
+  const criteria = [...task.rubricPreview]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((c, i) => {
+      const levelNumber = MOCK_LEVELS[i % MOCK_LEVELS.length] as 0 | 1 | 2 | 3;
+      return {
+        criterionId: c.criterionId,
+        name: c.name,
+        weight: c.weight,
+        levelNumber,
+        levelDescription: c.levels.find((l) => l.levelNumber === levelNumber)!.description,
+        contribution: Math.round(((c.weight * levelNumber) / 3) * 100) / 100,
+        // Komentarz jest opcjonalny - w mocku pomijamy go dla ostatniego kryterium.
+        comment: i < task.rubricPreview.length - 1 ? 'Komentarz rekrutera do tego kryterium (mock).' : null,
+      };
+    });
+  const percentageResult = Math.round(criteria.reduce((sum, c) => sum + c.contribution, 0) * 100) / 100;
+  return {
+    evaluationId: uid(),
+    submissionId: submission.submissionId,
+    percentageResult,
+    isPassed: percentageResult >= task.passThreshold,
+    passThreshold: task.passThreshold,
+    feedback: 'Dziękujemy za rozwiązanie! Ogólna informacja zwrotna od rekrutera (mock).',
+    evaluatedAt: new Date().toISOString(),
+    criteria,
+  };
+}
+
+/** Symuluje pracodawcę: ocenia zgłoszenia starsze niż MOCK_EVALUATION_DELAY_MS. */
+function settleEvaluations(state: MockState): void {
+  let changed = false;
+  for (const app of state.applications) {
+    const submission = state.submissions[app.applicationId];
+    if (app.status !== 'SubmittedForReview' || !submission) continue;
+    if (Date.now() - Date.parse(submission.submittedAt) < MOCK_EVALUATION_DELAY_MS) continue;
+    const evaluation = evaluate(offerByTaskId(app.taskId)!, submission);
+    state.evaluations[submission.submissionId] = evaluation;
+    app.status = 'ProcessFinished';
+    app.evaluation = { percentageResult: evaluation.percentageResult, isPassed: evaluation.isPassed };
+    // Zaproszenie do kolejnego etapu jest niezależne od wyniku; w mocku zapraszamy osoby, które zaliczyły.
+    app.invitedToNextStage = evaluation.isPassed;
+    changed = true;
+  }
+  if (changed) save(state);
+}
+
+/** POST /applications/{id}/start: ustawia startedAt i endsAt (liczone przez "serwer"). */
+export function startApplication(applicationId: string): MockResult {
+  const state = load();
+  const app = state.applications.find((a) => a.applicationId === applicationId);
+  if (!app) return fail(404, 'NOT_FOUND', 'Aplikacja nie istnieje.');
+  if (app.status !== 'NotStarted') return fail(409, 'INVALID_APPLICATION_STATE', 'Zadanie zostało już rozpoczęte.');
+  const task = offerByTaskId(app.taskId)!.taskPreview!;
+  const now = Date.now();
+  app.status = 'InProgress';
+  app.startedAt = new Date(now).toISOString();
+  app.endsAt = new Date(now + task.timeLimitMinutes * 60_000).toISOString();
+  save(state);
+  const response: StartApplicationResponse = {
+    applicationId,
+    status: app.status,
+    startedAt: app.startedAt,
+    endsAt: app.endsAt,
+    detailedDescription: detailedDescription(app.taskTitle),
+  };
+  return ok(response);
+}
+
+const detailedDescription = (title: string) =>
+  `Pełna treść zadania „${title}” (mock).\n\n1. Zapoznaj się z materiałami i wymaganiami.\n2. Wykonaj zadanie zgodnie z opisem wstępnym.\n3. Prześlij rozwiązanie w dozwolonych formatach przed upływem czasu.`;
+
+/** POST /applications/{id}/submission (multipart): walidacja jak w kontrakcie, sekcja 6. */
+export function submitSubmission(applicationId: string, form: FormData | null): MockResult {
+  const state = load();
+  const app = state.applications.find((a) => a.applicationId === applicationId);
+  if (!app) return fail(404, 'NOT_FOUND', 'Aplikacja nie istnieje.');
+  if (state.submissions[applicationId]) return fail(409, 'SUBMISSION_ALREADY_EXISTS', 'Zgłoszenie zostało już wysłane.');
+  if (app.status !== 'InProgress') return fail(409, 'INVALID_APPLICATION_STATE', 'Zadanie nie jest w realizacji.');
+
+  const task = offerByTaskId(app.taskId)!.taskPreview!;
+  const description = String(form?.get('description') ?? '').trim();
+  const link = String(form?.get('link') ?? '').trim();
+  const files = (form?.getAll('files') ?? []).filter((f): f is File => f instanceof File);
+
+  const details: Record<string, string[]> = {};
+  if (!description && !link && files.length === 0) details['submission'] = ['Dodaj plik, link lub odpowiedź tekstową.'];
+  if (files.length > task.maxFiles) details['files'] = [`Maksymalnie ${task.maxFiles} pliki.`];
+  if (link && !/^https?:\/\/\S+$/i.test(link)) details['link'] = ['Podaj poprawny adres (http lub https).'];
+  if (description.length > 10_000) details['description'] = ['Odpowiedź jest zbyt długa.'];
+  if (Object.keys(details).length > 0) return fail(400, 'VALIDATION_ERROR', 'Niepoprawne dane.', details);
+
+  for (const file of files) {
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    if (!task.responseFormat.includes(ext as never)) {
+      return fail(415, 'UNSUPPORTED_FILE_TYPE', 'Niedozwolony format pliku.', { fileName: file.name });
+    }
+    if (file.size > task.maxFileSizeBytes) {
+      return fail(413, 'FILE_TOO_LARGE', 'Plik przekracza limit rozmiaru.', { fileName: file.name });
+    }
+  }
+
+  const submittedAt = new Date();
+  const submission: SubmissionDto = {
+    submissionId: uid(),
+    applicationId,
+    description: description || null,
+    link: link || null,
+    submittedAt: submittedAt.toISOString(),
+    isLate: submittedAt.getTime() > Date.parse(app.endsAt!),
+    status: 'SubmittedForReview',
+    attachments: files.map((f) => ({
+      attachmentId: uid(),
+      fileName: f.name,
+      contentType: f.type || 'application/octet-stream',
+      fileSizeBytes: f.size,
+    })),
+  };
+  state.submissions[applicationId] = submission;
+  app.status = 'SubmittedForReview';
+  app.submittedAt = submission.submittedAt;
+  app.isLate = submission.isLate;
+  app.submissionId = submission.submissionId;
+  save(state);
+  return ok(submission, 201);
+}
+
+/** GET /applications/{id}/submission */
+export function getSubmission(applicationId: string): MockResult {
+  const submission = load().submissions[applicationId];
+  return submission ? ok(submission) : fail(404, 'NOT_FOUND', 'Zgłoszenie nie istnieje.');
+}
+
+/** GET /submissions/{id}/evaluation */
+export function getEvaluation(submissionId: string): MockResult {
+  const state = load();
+  settleEvaluations(state);
+  const evaluation = state.evaluations[submissionId];
+  return evaluation ? ok(evaluation) : fail(404, 'NOT_FOUND', 'Ocena nie jest jeszcze dostępna.');
+}
+
+/** GET /applications/{id}: treść zadania tylko po starcie (przed startem null). */
 export function getApplication(applicationId: string): MockResult {
-  const application = load().applications.find((a) => a.applicationId === applicationId);
+  const state = load();
+  settleEvaluations(state);
+  const application = state.applications.find((a) => a.applicationId === applicationId);
   if (!application) return fail(404, 'NOT_FOUND', 'Aplikacja nie istnieje.');
   const task = offerByTaskId(application.taskId)!.taskPreview!;
   const detail: ApplicationDetailDto = {
@@ -157,7 +316,7 @@ export function getApplication(applicationId: string): MockResult {
       maxFiles: task.maxFiles,
       passThreshold: task.passThreshold,
     },
-    detailedDescription: application.status === 'NotStarted' ? null : 'Pełna treść zadania (mock).',
+    detailedDescription: application.status === 'NotStarted' ? null : detailedDescription(application.taskTitle),
   };
   return ok(detail);
 }

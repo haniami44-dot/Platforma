@@ -1,0 +1,77 @@
+@let a = application();
+
+<div class="timer" [class.timer--low]="lowTime()" [class.timer--over]="overtime()" role="timer" aria-live="off">
+  <span class="timer__label">{{ overtime() ? 'Czas minął' : 'Pozostały czas' }}</span>
+  <span class="timer__value">{{ countdown() }}</span>
+</div>
+@if (overtime()) {
+  <p class="alert alert--warn" role="alert">
+    Limit czasu minął. Nadal możesz wysłać rozwiązanie, ale zostanie oznaczone jako spóźnione.
+  </p>
+}
+
+<section class="section">
+  <h2>Treść zadania</h2>
+  <p class="text">{{ a.detailedDescription }}</p>
+</section>
+
+<form class="section" (ngSubmit)="review()" novalidate>
+  <h2>Twoje rozwiązanie</h2>
+  <p class="hint">
+    Wymagane jest co najmniej jedno: plik, link lub odpowiedź tekstowa. Po wysłaniu nie można edytować rozwiązania.
+  </p>
+
+  <label class="field">
+    <span>Odpowiedź tekstowa</span>
+    <textarea name="description" rows="5" maxlength="10000" [ngModel]="description()" (ngModelChange)="description.set($event)"></textarea>
+  </label>
+
+  <label class="field">
+    <span>Link</span>
+    <input type="url" name="link" placeholder="https://" [ngModel]="link()" (ngModelChange)="link.set($event)" />
+    @if (problems().link; as e) { <em class="err">{{ e }}</em> }
+  </label>
+
+  <div class="field">
+    <span>Pliki</span>
+    <p class="hint hint--limit">
+      Maksymalnie {{ rules().maxFiles }} pliki, każdy do <strong>{{ maxSize() }}</strong>. Dozwolone formaty:
+      {{ formats() }}.
+    </p>
+    <label class="filebtn" [class.filebtn--off]="files().length >= rules().maxFiles">
+      <input type="file" multiple [accept]="acceptAttr()" [disabled]="files().length >= rules().maxFiles" (change)="addFiles($event)" />
+      + Dodaj pliki
+    </label>
+    @if (files().length > 0) {
+      <ul class="files">
+        @for (file of files(); track $index) {
+          <li>
+            <span class="files__name">{{ file.name }} <small>({{ size(file) }})</small></span>
+            <button type="button" class="linkbtn" (click)="removeFile($index)">Usuń</button>
+          </li>
+        }
+      </ul>
+    }
+    @for (e of problems().files; track e) { <em class="err">{{ e }}</em> }
+  </div>
+
+  @if (attempted() && problems().general; as e) { <em class="err" role="alert">{{ e }}</em> }
+  @if (serverError(); as e) { <p class="alert alert--err" role="alert">{{ e }}</p> }
+
+  @if (confirming()) {
+    <div class="confirm" role="alertdialog" aria-label="Potwierdzenie wysyłki">
+      <p>
+        Czy na pewno wysłać rozwiązanie? Po wysłaniu nie będzie można go zmienić.
+        @if (overtime()) { <strong> Zostanie oznaczone jako spóźnione.</strong> }
+      </p>
+      <div class="actions">
+        <button type="button" class="btn btn--primary" [disabled]="sending()" (click)="send()">
+          {{ sending() ? 'Wysyłanie…' : 'Tak, wyślij' }}
+        </button>
+        <button type="button" class="btn" [disabled]="sending()" (click)="confirming.set(false)">Wróć do edycji</button>
+      </div>
+    </div>
+  } @else {
+    <button type="submit" class="btn btn--primary btn--cta">Wyślij rozwiązanie</button>
+  }
+</form>

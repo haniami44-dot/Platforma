@@ -2,24 +2,50 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApplicationDetailDto, ApplicationSummaryDto, PagedResult } from '../models/api.models';
+import {
+  ApplicationDetailDto,
+  ApplicationSummaryDto,
+  EvaluationDto,
+  PagedResult,
+  StartApplicationResponse,
+  SubmissionDto,
+} from '../models/api.models';
 
-/** POST /api/tasks/{taskId}/applications, GET /api/applications/me, GET /api/applications/{id}. */
+/** Endpointy aplikacji studenta (API_CONTRACT.md, sekcje 5, 6 i 9). */
 @Injectable({ providedIn: 'root' })
 export class ApplicationsService {
   private readonly http = inject(HttpClient);
+  private readonly base = environment.apiUrl;
 
-  /** Krok 1 aplikowania („Aplikuj”). Rozpoczęcie zadania to osobny krok (POST .../start). */
+  /** Krok 1 aplikowania („Aplikuj”). Rozpoczęcie zadania to osobny krok (start). */
   apply(taskId: string): Observable<ApplicationSummaryDto> {
-    return this.http.post<ApplicationSummaryDto>(`${environment.apiUrl}/tasks/${taskId}/applications`, null);
+    return this.http.post<ApplicationSummaryDto>(`${this.base}/tasks/${taskId}/applications`, null);
   }
 
   /** Źródło prawdy o stanie aplikacji studenta względem zadań. */
   mine(): Observable<PagedResult<ApplicationSummaryDto>> {
-    return this.http.get<PagedResult<ApplicationSummaryDto>>(`${environment.apiUrl}/applications/me`);
+    return this.http.get<PagedResult<ApplicationSummaryDto>>(`${this.base}/applications/me`);
   }
 
   get(applicationId: string): Observable<ApplicationDetailDto> {
-    return this.http.get<ApplicationDetailDto>(`${environment.apiUrl}/applications/${applicationId}`);
+    return this.http.get<ApplicationDetailDto>(`${this.base}/applications/${applicationId}`);
+  }
+
+  /** „Rozpocznij”: backend ustawia startedAt i endsAt oraz zwraca pełną treść zadania. */
+  start(applicationId: string): Observable<StartApplicationResponse> {
+    return this.http.post<StartApplicationResponse>(`${this.base}/applications/${applicationId}/start`, null);
+  }
+
+  /** Finalne zgłoszenie (multipart/form-data: description, link, files). */
+  submit(applicationId: string, form: FormData): Observable<SubmissionDto> {
+    return this.http.post<SubmissionDto>(`${this.base}/applications/${applicationId}/submission`, form);
+  }
+
+  submission(applicationId: string): Observable<SubmissionDto> {
+    return this.http.get<SubmissionDto>(`${this.base}/applications/${applicationId}/submission`);
+  }
+
+  evaluation(submissionId: string): Observable<EvaluationDto> {
+    return this.http.get<EvaluationDto>(`${this.base}/submissions/${submissionId}/evaluation`);
   }
 }

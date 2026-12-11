@@ -55,7 +55,8 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
 
   // ---- Endpointy wymagające zalogowania (token Bearer) ----
   const protectedRoute =
-    path === '/users/me' || path === '/students/me' || path === '/applications/me' || path.startsWith('/applications/') ||
+    path === '/users/me' || path === '/students/me' || path === '/applications/me' ||
+    path.startsWith('/applications/') || path.startsWith('/submissions/') ||
     /^\/tasks\/[^/]+\/applications$/.test(path);
   if (protectedRoute) {
     if (!req.headers.get('Authorization')?.startsWith('Bearer ')) {
@@ -67,6 +68,13 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     if (method === 'GET' && path === '/applications/me') return result(db.myApplications());
     const applicationMatch = /^\/applications\/([^/]+)$/.exec(path);
     if (method === 'GET' && applicationMatch) return result(db.getApplication(applicationMatch[1]));
+    const startMatch = /^\/applications\/([^/]+)\/start$/.exec(path);
+    if (method === 'POST' && startMatch) return result(db.startApplication(startMatch[1]));
+    const submissionMatch = /^\/applications\/([^/]+)\/submission$/.exec(path);
+    if (method === 'POST' && submissionMatch) return result(db.submitSubmission(submissionMatch[1], req.body as FormData));
+    if (method === 'GET' && submissionMatch) return result(db.getSubmission(submissionMatch[1]));
+    const evaluationMatch = /^\/submissions\/([^/]+)\/evaluation$/.exec(path);
+    if (method === 'GET' && evaluationMatch) return result(db.getEvaluation(evaluationMatch[1]));
     const applyMatch = /^\/tasks\/([^/]+)\/applications$/.exec(path);
     if (method === 'POST' && applyMatch) return result(db.applyToTask(applyMatch[1]));
   }

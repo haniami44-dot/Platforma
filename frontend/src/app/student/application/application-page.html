@@ -1,51 +1,77 @@
-@if (application.isLoading()) {
-  <app-state-message kind="loading" text="Ładowanie zgłoszenia…" />
-} @else if (application.error()) {
+<a class="back-link" routerLink="/aplikacje">← Moje rekrutacje</a>
+
+@if (application.error()) {
   <app-state-message kind="error" [text]="errorText()">
     <button type="button" class="btn btn--primary" (click)="application.reload()">Spróbuj ponownie</button>
     <a class="btn" routerLink="/oferty">Lista ofert</a>
   </app-state-message>
+} @else if (!application.hasValue()) {
+  <app-state-message kind="loading" text="Ładowanie zgłoszenia…" />
 } @else if (application.value(); as a) {
   <article class="panel">
-    @if (a.status === 'NotStarted') {
-      <p class="eyebrow">Zgłoszenie przyjęte</p>
-      <h1>Zanim zaczniesz</h1>
-      <p class="lead">
-        {{ a.taskTitle }} · {{ a.offerTitle }} ({{ a.companyName }})
-      </p>
-
-      <ul class="facts" aria-label="Warunki wykonania">
-        <li class="fact">Czas: {{ formatMinutes(a.task.timeLimitMinutes) }}</li>
-        @if (a.task.deadline) {
-          <li class="fact">Termin: {{ formatDateTime(a.task.deadline) }}</li>
+    <header class="head">
+      <div>
+        @if (a.status === 'NotStarted') {
+          <p class="eyebrow">Zgłoszenie przyjęte</p>
         }
-        <li class="fact">Format: {{ formatFileFormats(a.task.responseFormat) }}</li>
-        <li class="fact">Próg zaliczenia: {{ a.task.passThreshold }}%</li>
-      </ul>
-
-      <h2>Warunki</h2>
-      <ul class="bullets">
-        <li>Czas zaczyna biec po kliknięciu „Rozpocznij” i jest liczony przez serwer.</li>
-        <li>Pełną treść zadania zobaczysz dopiero po rozpoczęciu.</li>
-        <li>
-          Możesz przesłać maksymalnie {{ a.task.maxFiles }} pliki ({{ formatFileFormats(a.task.responseFormat) }}), każdy do
-          {{ formatFileSize(a.task.maxFileSizeBytes) }}, oraz link lub odpowiedź tekstową.
-        </li>
-        <li>Rozwiązanie możesz wysłać także po upływie czasu, ale zostanie oznaczone jako spóźnione.</li>
-        <li>Po wysłaniu rozwiązania nie można go edytować.</li>
-      </ul>
-
-      <div class="actions">
-        <!-- Placeholder: POST /api/applications/{id}/start - kolejny etap. -->
-        <button type="button" class="btn btn--primary btn--cta" disabled title="Rozpoczynanie zadania będzie dostępne wkrótce">
-          Rozpocznij
-        </button>
-        <a class="btn" [routerLink]="['/oferty', a.offerId, 'zadanie']">Wróć do podglądu zadania</a>
+        <h1>{{ a.status === 'NotStarted' ? 'Zanim zaczniesz' : a.taskTitle }}</h1>
+        <p class="lead">
+          {{ a.status === 'NotStarted' ? a.taskTitle + ' · ' : '' }}{{ a.offerTitle }} ({{ a.companyName }})
+        </p>
       </div>
-    } @else {
-      <h1>{{ a.taskTitle }}</h1>
-      <p class="lead">Status: {{ statusLabels[a.status] }}</p>
-      <p class="muted">Ten etap zgłoszenia zostanie dodany wkrótce.</p>
+      <app-status-badge [status]="a.status" />
+    </header>
+
+    @switch (a.status) {
+      @case ('NotStarted') {
+        <ul class="facts" aria-label="Warunki wykonania">
+          <li class="fact">Czas: {{ formatMinutes(a.task.timeLimitMinutes) }}</li>
+          @if (a.task.deadline) {
+            <li class="fact">Termin: {{ formatDateTime(a.task.deadline) }}</li>
+          }
+          <li class="fact">Format: {{ formatFileFormats(a.task.responseFormat) }}</li>
+          <li class="fact">Próg zaliczenia: {{ a.task.passThreshold }}%</li>
+        </ul>
+
+        <h2>Warunki</h2>
+        <ul class="bullets">
+          <li>Czas zaczyna biec po kliknięciu „Rozpocznij” i jest liczony przez serwer.</li>
+          <li>Pełną treść zadania zobaczysz dopiero po rozpoczęciu.</li>
+          <li>
+            Możesz przesłać maksymalnie {{ a.task.maxFiles }} pliki ({{ formatFileFormats(a.task.responseFormat) }}), każdy
+            do {{ formatFileSize(a.task.maxFileSizeBytes) }}, oraz link lub odpowiedź tekstową.
+          </li>
+          <li>Rozwiązanie możesz wysłać także po upływie czasu, ale zostanie oznaczone jako spóźnione.</li>
+          <li>Po wysłaniu rozwiązania nie można go edytować.</li>
+        </ul>
+
+        @if (startError(); as e) { <p class="alert alert--err" role="alert">{{ e }}</p> }
+        <div class="actions">
+          <button type="button" class="btn btn--primary btn--cta" [disabled]="starting()" (click)="start()">
+            {{ starting() ? 'Uruchamianie…' : 'Rozpocznij' }}
+          </button>
+          <a class="btn" [routerLink]="['/oferty', a.offerId, 'zadanie']">Wróć do podglądu zadania</a>
+        </div>
+      }
+
+      @case ('InProgress') {
+        <app-submission-form [application]="a" (submitted)="application.reload()" />
+      }
+
+      @case ('SubmittedForReview') {
+        <div class="notice" role="status">
+          <strong>Rozwiązanie zostało wysłane{{ a.isLate ? ' po terminie' : ' na czas' }}.</strong>
+          Czeka na ocenę pracodawcy. Ta strona sama pokaże wynik, gdy tylko będzie gotowy.
+        </div>
+        <app-submission-summary [applicationId]="a.applicationId" />
+      }
+
+      @case ('ProcessFinished') {
+        @if (a.submissionId; as submissionId) {
+          <app-evaluation-view [submissionId]="submissionId" [invited]="a.invitedToNextStage" />
+        }
+        <app-submission-summary [applicationId]="a.applicationId" />
+      }
     }
   </article>
 }
