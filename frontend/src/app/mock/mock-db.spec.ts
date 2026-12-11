@@ -73,6 +73,27 @@ describe('mock-db (konto, profil, aplikacje)', () => {
     expect((db.getApplication(id).body as { status: string }).status).toBe('ProcessFinished');
   });
 
+  it('umiejętności: PUT zmienia tylko deklarowane, potwierdzone zostają; walidacja 0–3', () => {
+    db.getMe();
+    db.putStudent(profile);
+    type Item = { skillId: string; declaredLevel: number | null; confirmedLevel: number | null };
+    const items = () => (db.getMySkills().body as { items: Item[] }).items;
+    const confirmedBefore = items().filter((i) => i.confirmedLevel !== null);
+    expect(confirmedBefore.length).toBeGreaterThan(0);
+
+    const skillId = items()[0].skillId;
+    expect(db.putMySkills({ items: [{ skillId, declaredLevel: 3 }] }).status).toBe(200);
+    expect(items().find((i) => i.skillId === skillId)?.declaredLevel).toBe(3);
+    expect(items().filter((i) => i.confirmedLevel !== null)).toEqual(
+      confirmedBefore.map((c) => (c.skillId === skillId ? { ...c, declaredLevel: 3 } : c)),
+    );
+
+    expect(db.putMySkills({ items: [{ skillId, declaredLevel: 4 as never }] }).status).toBe(400);
+    expect(db.putMySkills({ items: [{ skillId: 'nie-ma', declaredLevel: 1 }] }).status).toBe(400);
+    expect(db.putMySkills({ items: [] }).status).toBe(200);
+    expect(items().every((i) => i.declaredLevel === null)).toBe(true);
+  });
+
   it('szczegóły aplikacji nie ujawniają treści zadania przed startem', () => {
     db.getMe();
     db.putStudent(profile);

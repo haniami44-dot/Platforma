@@ -4,12 +4,15 @@ import {
   EvaluationDto,
   OfferDto,
   StartApplicationResponse,
+  SkillLevel,
   StudentProfileDto,
+  StudentSkillDto,
+  StudentSkillsRequest,
   SubmissionDto,
   StudentProfileRequest,
   UserDto,
 } from '../core/models/api.models';
-import { MOCK_OFFERS } from './mock-data';
+import { MOCK_CATEGORIES, MOCK_OFFERS, MOCK_SKILLS } from './mock-data';
 
 /** Wynik "zapytania" do mocka: kod HTTP + treść. */
 export interface MockResult {
@@ -35,10 +38,28 @@ interface MockState {
   /** Zgłoszenia i oceny, kluczowane identyfikatorem aplikacji / zgłoszenia. */
   submissions: Record<string, SubmissionDto>;
   evaluations: Record<string, EvaluationDto>;
+  /** Umiejętności zadeklarowane przez studenta (StudentSkill). */
+  declaredSkills: { skillId: string; declaredLevel: SkillLevel }[];
 }
 
 const KEY = 'mock.db';
-const emptyState = (): MockState => ({ user: null, student: null, applications: [], submissions: {}, evaluations: {} });
+const emptyState = (): MockState => ({
+  user: null,
+  student: null,
+  applications: [],
+  submissions: {},
+  evaluations: {},
+  declaredSkills: [],
+});
+
+/**
+ * Przykładowe umiejętności POTWIERDZONE. To tylko dane demonstracyjne "z backendu":
+ * logika wyliczania poziomów należy do backendu i nie jest tu odtwarzana.
+ */
+const MOCK_CONFIRMED: Record<string, { confirmedLevel: SkillLevel; passedTasksCount: number; averageScore: number }> = {
+  Python: { confirmedLevel: 2, passedTasksCount: 3, averageScore: 78.5 },
+  SQL: { confirmedLevel: 1, passedTasksCount: 1, averageScore: 66.67 },
+};
 
 /** Mock "pracodawcy": ocena pojawia się automatycznie tyle ms po wysłaniu rozwiązania. */
 export const MOCK_EVALUATION_DELAY_MS = 15_000;
@@ -87,6 +108,49 @@ export function getMe(): MockResult {
 export function getStudent(): MockResult {
   const { student } = load();
   return student ? ok(student) : fail(404, 'NOT_FOUND', 'Brak profilu studenta.');
+}
+
+/** GET /students/me/skills: umiejętności z poziomem deklarowanym i/lub potwierdzonym. */
+export function getMySkills(withConfirmed = true): MockResult {
+  const { declaredSkills } = load();
+  const confirmed = withConfirmed ? MOCK_CONFIRMED : {};
+  const items: StudentSkillDto[] = MOCK_SKILLS.flatMap((skill) => {
+    const declared = declaredSkills.find((d) => d.skillId === skill.skillId);
+    const conf = confirmed[skill.name];
+    if (!declared && !conf) return [];
+    return [
+      {
+        skillId: skill.skillId,
+        name: skill.name,
+        category: MOCK_CATEGORIES.find((c) => c.categoryId === skill.categoryId)?.name ?? '',
+        declaredLevel: declared?.declaredLevel ?? null,
+        confirmedLevel: conf?.confirmedLevel ?? null,
+        passedTasksCount: conf?.passedTasksCount ?? null,
+        averageScore: conf?.averageScore ?? null,
+      },
+    ];
+  });
+  return ok({ items });
+}
+
+/** PUT /students/me/skills: zastępuje listę deklarowanych umiejętności (poziomy 0-3). */
+export function putMySkills(body: Partial<StudentSkillsRequest> | null): MockResult {
+  const items = body?.items;
+  if (!Array.isArray(items)) return fail(400, 'VALIDATION_ERROR', 'Niepoprawne dane.');
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (!MOCK_SKILLS.some((s) => s.skillId === item.skillId) || seen.has(item.skillId)) {
+      return fail(400, 'VALIDATION_ERROR', 'Niepoprawna lista umiejętności.', { skillId: [item.skillId] });
+    }
+    if (![0, 1, 2, 3].includes(item.declaredLevel)) {
+      return fail(400, 'VALIDATION_ERROR', 'Poziom musi mieścić się w zakresie 0–3.', { declaredLevel: [item.skillId] });
+    }
+    seen.add(item.skillId);
+  }
+  const state = load();
+  state.declaredSkills = items.map((i) => ({ skillId: i.skillId, declaredLevel: i.declaredLevel }));
+  save(state);
+  return getMySkills();
 }
 
 /** PUT /students/me: walidacja jak w kontrakcie (imię, nazwisko, termsAccepted = true). */

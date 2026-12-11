@@ -55,7 +55,8 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
 
   // ---- Endpointy wymagające zalogowania (token Bearer) ----
   const protectedRoute =
-    path === '/users/me' || path === '/students/me' || path === '/applications/me' ||
+    path === '/users/me' || path === '/students/me' || path === '/students/me/skills' ||
+    path === '/applications/me' ||
     path.startsWith('/applications/') || path.startsWith('/submissions/') ||
     /^\/tasks\/[^/]+\/applications$/.test(path);
   if (protectedRoute) {
@@ -65,6 +66,9 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     if (method === 'GET' && path === '/users/me') return result(db.getMe());
     if (method === 'GET' && path === '/students/me') return result(db.getStudent());
     if (method === 'PUT' && path === '/students/me') return result(db.putStudent(req.body as never));
+    // ?mock=empty: brak umiejętności potwierdzonych (pusty stan na ekranie profilu).
+    if (method === 'GET' && path === '/students/me/skills') return result(db.getMySkills(mode !== 'empty'));
+    if (method === 'PUT' && path === '/students/me/skills') return result(db.putMySkills(req.body as never));
     if (method === 'GET' && path === '/applications/me') return result(db.myApplications());
     const applicationMatch = /^\/applications\/([^/]+)$/.exec(path);
     if (method === 'GET' && applicationMatch) return result(db.getApplication(applicationMatch[1]));

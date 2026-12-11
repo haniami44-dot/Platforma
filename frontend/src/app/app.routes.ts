@@ -46,6 +46,13 @@ export const routes: Routes = [
     loadComponent: () => import('./student/login/login-page').then((m) => m.LoginPage),
   },
   {
+    path: 'profil',
+    title: 'Mój profil',
+    canActivate: [accessGuard({ requireProfile: true })],
+    loadComponent: () =>
+      import('./student/profile/student-profile-page').then((m) => m.StudentProfilePage),
+  },
+  {
     path: 'profil/uzupelnij',
     title: 'Uzupełnij profil',
     canActivate: [accessGuard({ requireProfile: false })],

@@ -64,6 +64,27 @@ export interface SkillDto {
   categoryId: string;
 }
 
+// ---- Umiejętności studenta (GET/PUT /api/students/me/skills) ----
+export type SkillLevel = 0 | 1 | 2 | 3;
+
+/**
+ * `declaredLevel` ustawia student, `confirmedLevel` i statystyki wylicza backend
+ * (frontend ich nie liczy ani nie edytuje). Pola mogą być puste, gdy brak danych.
+ */
+export interface StudentSkillDto {
+  skillId: string;
+  name: string;
+  category: string;
+  declaredLevel: SkillLevel | null;
+  confirmedLevel: SkillLevel | null;
+  passedTasksCount: number | null;
+  averageScore: number | null;
+}
+
+export interface StudentSkillsRequest {
+  items: { skillId: string; declaredLevel: SkillLevel }[];
+}
+
 // ---- Oferty i zadanie (podgląd) ----
 export interface RubricLevelPreviewDto {
   levelNumber: 0 | 1 | 2 | 3;

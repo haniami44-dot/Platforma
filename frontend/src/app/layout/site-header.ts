@@ -18,7 +18,7 @@ import { AuthService } from '../core/auth/auth.service';
       <div class="actions">
         <button type="button" class="btn btn--outline" disabled title="Wkrótce">Dla pracodawcy</button>
         @if (auth.user(); as user) {
-          <span class="user" title="{{ user.email }}">{{ user.firstName }} {{ user.lastName }}</span>
+          <a class="user" routerLink="/profil" title="Mój profil ({{ user.email }})">{{ user.firstName }} {{ user.lastName }}</a>
           <button type="button" class="btn btn--primary" (click)="logout()">Wyloguj</button>
         } @else {
           <a class="btn btn--primary" routerLink="/logowanie" [queryParams]="{ returnUrl: router.url }">Zaloguj się</a>
@@ -68,7 +68,8 @@ import { AuthService } from '../core/auth/auth.service';
       align-items: center;
       gap: 12px;
     }
-    .user { font-size: 13px; font-weight: 600; }
+    .user { font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; }
+    .user:hover { text-decoration: underline; }
     @media (max-width: 560px) {
       .header { flex-wrap: wrap; gap: 12px; }
     }
