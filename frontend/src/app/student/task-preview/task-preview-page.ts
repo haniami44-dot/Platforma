@@ -1,8 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toUserMessage } from '../../core/api/api-error';
+import { ApplicationsService } from '../../core/api/applications.service';
 import { OffersService } from '../../core/api/offers.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { ApplicationStatus } from '../../core/models/api.models';
 import { StateMessage } from '../../shared/state-message';
 import { formatDateTime, formatFileFormats, formatFileSize, formatMinutes } from '../../shared/labels';
 
@@ -13,12 +17,14 @@ import { formatDateTime, formatFileFormats, formatFileSize, formatMinutes } from
  */
 @Component({
   selector: 'app-task-preview-page',
-  imports: [RouterLink, StateMessage],
+  imports: [NgTemplateOutlet, RouterLink, StateMessage],
   templateUrl: './task-preview-page.html',
   styleUrl: './task-preview-page.scss',
 })
 export class TaskPreviewPage {
   private readonly api = inject(OffersService);
+  private readonly applicationsApi = inject(ApplicationsService);
+  private readonly auth = inject(AuthService);
 
   /** Parametr trasy `oferty/:offerId/zadanie`. */
   readonly offerId = input.required<string>();
@@ -31,6 +37,28 @@ export class TaskPreviewPage {
   protected readonly errorText = computed(() =>
     toUserMessage(this.offer.error(), 'Ta oferta nie istnieje lub nie jest już dostępna.'),
   );
+
+  /**
+   * Aplikacje zalogowanego studenta (GET /api/applications/me) - na ich podstawie ustalamy
+   * stan przycisku. Błąd pobierania ignorujemy: wtedy działa domyślny przycisk „Aplikuj”.
+   */
+  private readonly myApplications = rxResource({
+    params: () => (this.auth.isLoggedIn() ? true : undefined),
+    stream: () => this.applicationsApi.mine(),
+  });
+
+  /** Istniejąca aplikacja studenta na to zadanie (jeśli jest). */
+  protected readonly existing = computed(() => {
+    if (!this.myApplications.hasValue()) return null;
+    return this.myApplications.value().items.find((a) => a.offerId === this.offerId()) ?? null;
+  });
+
+  protected readonly existingLabels: Record<ApplicationStatus, string> = {
+    NotStarted: 'Kontynuuj zadanie',
+    InProgress: 'Wróć do zadania',
+    SubmittedForReview: 'Zobacz zgłoszenie',
+    ProcessFinished: 'Zobacz wynik',
+  };
 
   protected readonly formatMinutes = formatMinutes;
   protected readonly formatDateTime = formatDateTime;

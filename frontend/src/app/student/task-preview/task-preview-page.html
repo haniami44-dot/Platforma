@@ -18,15 +18,7 @@
           <a class="head__offer" [routerLink]="['/oferty', o.offerId]">{{ o.title }}</a>
           <p class="head__company">{{ o.employer.companyName }} · {{ o.city }}</p>
         </div>
-        <!-- Placeholder: aplikowanie wymaga logowania Microsoft i endpointu POST /tasks/{taskId}/applications. -->
-        <button
-          type="button"
-          class="btn btn--primary btn--cta"
-          disabled
-          [title]="o.applicationLimitReached ? 'Limit zgłoszeń osiągnięty' : 'Aplikowanie będzie dostępne wkrótce'"
-        >
-          {{ o.applicationLimitReached ? 'Limit zgłoszeń osiągnięty' : 'Aplikuj z zadaniem' }}
-        </button>
+        <ng-container [ngTemplateOutlet]="applyAction" />
       </header>
 
       <ul class="facts" aria-label="Najważniejsze informacje">
@@ -96,18 +88,27 @@
       </div>
 
       <div class="cta">
-        <!-- Placeholder: zob. przycisk w nagłówku. -->
-        <button type="button" class="btn btn--primary btn--cta" disabled>
-          {{ o.applicationLimitReached ? 'Limit zgłoszeń osiągnięty' : 'Aplikuj z zadaniem' }}
-        </button>
-        <p class="muted">
-          @if (o.applicationLimitReached) {
-            Do tej oferty nie można już aplikować.
-          } @else {
-            Aplikowanie będzie dostępne po dodaniu logowania.
-          }
-        </p>
+        <ng-container [ngTemplateOutlet]="applyAction" />
+        @if (o.applicationLimitReached && !existing()) {
+          <p class="muted">Do tej oferty nie można już aplikować.</p>
+        }
       </div>
+
+      <!-- Przycisk zależny od stanu: aplikacja istnieje / limit osiągnięty / można aplikować.
+           Niezalogowany użytkownik trafia na /logowanie (guard trasy zachowuje powrót do zadania). -->
+      <ng-template #applyAction>
+        @if (existing(); as app) {
+          <a class="btn btn--primary btn--cta" [routerLink]="['/aplikacje', app.applicationId]">
+            {{ existingLabels[app.status] }}
+          </a>
+        } @else if (o.applicationLimitReached) {
+          <button type="button" class="btn btn--primary btn--cta" disabled title="Limit zgłoszeń osiągnięty">
+            Limit zgłoszeń osiągnięty
+          </button>
+        } @else {
+          <a class="btn btn--primary btn--cta" [routerLink]="['/oferty', o.offerId, 'aplikuj']">Aplikuj z zadaniem</a>
+        }
+      </ng-template>
     </article>
   } @else {
     <app-state-message kind="empty" text="Ta oferta nie ma jeszcze przypisanego zadania.">

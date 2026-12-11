@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { accessGuard } from './core/auth/guards';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'oferty' },
@@ -19,6 +20,31 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./student/task-preview/task-preview-page').then((m) => m.TaskPreviewPage),
   },
-  // Kolejne ekrany studenta: aplikacje/:applicationId, aplikacje (zob. plan).
+  {
+    path: 'oferty/:offerId/aplikuj',
+    title: 'Aplikowanie',
+    canActivate: [accessGuard({ requireProfile: true })],
+    loadComponent: () => import('./student/apply/apply-page').then((m) => m.ApplyPage),
+  },
+  {
+    path: 'aplikacje/:applicationId',
+    title: 'Zgłoszenie',
+    canActivate: [accessGuard({ requireProfile: true })],
+    loadComponent: () =>
+      import('./student/application/application-page').then((m) => m.ApplicationPage),
+  },
+  {
+    path: 'logowanie',
+    title: 'Logowanie',
+    loadComponent: () => import('./student/login/login-page').then((m) => m.LoginPage),
+  },
+  {
+    path: 'profil/uzupelnij',
+    title: 'Uzupełnij profil',
+    canActivate: [accessGuard({ requireProfile: false })],
+    loadComponent: () =>
+      import('./student/profile/profile-form-page').then((m) => m.ProfileFormPage),
+  },
+  // Kolejne ekrany studenta: aplikacje (Moje rekrutacje), start zadania, wysyłka, wynik.
   { path: '**', redirectTo: 'oferty' },
 ];

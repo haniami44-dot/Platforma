@@ -1,10 +1,8 @@
-import { Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, OnInit, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '../core/auth/auth.service';
 
-/**
- * Nagłówek wg ekran_startowy.png. Logowanie Microsoft i panel pracodawcy
- * pojawią się w kolejnych etapach - na razie przyciski są nieaktywne.
- */
+/** Nagłówek wg ekran_startowy.png. Panel pracodawcy pojawi się w późniejszym etapie. */
 @Component({
   selector: 'app-site-header',
   imports: [RouterLink, RouterLinkActive],
@@ -16,7 +14,12 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
       </nav>
       <div class="actions">
         <button type="button" class="btn btn--outline" disabled title="Wkrótce">Dla pracodawcy</button>
-        <button type="button" class="btn btn--primary" disabled title="Wkrótce">Zaloguj się</button>
+        @if (auth.user(); as user) {
+          <span class="user" title="{{ user.email }}">{{ user.firstName }} {{ user.lastName }}</span>
+          <button type="button" class="btn btn--primary" (click)="logout()">Wyloguj</button>
+        } @else {
+          <a class="btn btn--primary" routerLink="/logowanie" [queryParams]="{ returnUrl: router.url }">Zaloguj się</a>
+        }
       </div>
     </header>
   `,
@@ -59,11 +62,25 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     }
     .actions {
       display: flex;
+      align-items: center;
       gap: 12px;
     }
+    .user { font-size: 13px; font-weight: 600; }
     @media (max-width: 560px) {
       .header { flex-wrap: wrap; gap: 12px; }
     }
   `,
 })
-export class SiteHeader {}
+export class SiteHeader implements OnInit {
+  protected readonly auth = inject(AuthService);
+  protected readonly router = inject(Router);
+
+  ngOnInit(): void {
+    this.auth.ensureUser().subscribe(); // po odświeżeniu strony przywróć nazwę zalogowanego
+  }
+
+  protected logout(): void {
+    this.auth.logout();
+    void this.router.navigateByUrl('/oferty');
+  }
+}

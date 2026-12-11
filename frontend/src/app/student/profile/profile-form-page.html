@@ -1,0 +1,53 @@
+@if (loading()) {
+  <app-state-message kind="loading" text="Ładowanie profilu…" />
+} @else {
+  <form class="panel form" (ngSubmit)="save()" novalidate>
+    <h1>Uzupełnij profil</h1>
+    <p class="lead">Potrzebujemy kilku podstawowych danych, zanim rozpoczniesz zadanie.</p>
+
+    <fieldset class="roles">
+      <legend>Jak chcesz korzystać z platformy?</legend>
+      <label class="role role--active">
+        <input type="radio" name="role" checked /> Student
+      </label>
+      <label class="role role--off" title="Panel pracodawcy pojawi się wkrótce">
+        <input type="radio" name="role" disabled /> Pracodawca <small>(wkrótce)</small>
+      </label>
+    </fieldset>
+
+    <div class="grid">
+      <label class="field">
+        <span>Imię *</span>
+        <input name="firstName" autocomplete="given-name" [ngModel]="firstName()" (ngModelChange)="firstName.set($event)" />
+        @if (fieldError('firstName'); as e) { <em class="err">{{ e }}</em> }
+      </label>
+      <label class="field">
+        <span>Nazwisko *</span>
+        <input name="lastName" autocomplete="family-name" [ngModel]="lastName()" (ngModelChange)="lastName.set($event)" />
+        @if (fieldError('lastName'); as e) { <em class="err">{{ e }}</em> }
+      </label>
+      <label class="field">
+        <span>Uczelnia</span>
+        <input name="university" [ngModel]="university()" (ngModelChange)="university.set($event)" />
+      </label>
+      <label class="field">
+        <span>Kierunek studiów</span>
+        <input name="fieldOfStudy" [ngModel]="fieldOfStudy()" (ngModelChange)="fieldOfStudy.set($event)" />
+      </label>
+    </div>
+
+    <label class="terms">
+      <input type="checkbox" name="terms" [ngModel]="termsAccepted()" (ngModelChange)="termsAccepted.set($event)" />
+      <span>Akceptuję warunki korzystania z platformy i wyrażam zgody na przetwarzanie moich danych w procesie rekrutacji. *</span>
+    </label>
+    @if (fieldError('termsAccepted'); as e) { <em class="err">{{ e }}</em> }
+
+    @if (formError(); as message) {
+      <p class="err err--box" role="alert">{{ message }}</p>
+    }
+
+    <button type="submit" class="btn btn--primary" [disabled]="saving()">
+      {{ saving() ? 'Zapisywanie…' : 'Zapisz i kontynuuj' }}
+    </button>
+  </form>
+}

@@ -12,18 +12,6 @@
       [ngModel]="search()"
       (ngModelChange)="search.set($event)"
     />
-    <select
-      class="searchbar__field"
-      name="category"
-      aria-label="Kategoria"
-      [ngModel]="categoryId()"
-      (ngModelChange)="onCategoryChange($event)"
-    >
-      <option value="">Kategoria</option>
-      @for (category of categories(); track category.categoryId) {
-        <option [value]="category.categoryId">{{ category.name }}</option>
-      }
-    </select>
     <input
       class="searchbar__field"
       type="text"
@@ -57,6 +45,16 @@
         <option value="">Dowolny</option>
         @for (dimension of workDimensions; track dimension[0]) {
           <option [value]="dimension[0]">{{ dimension[1] }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="filters__group">
+      <span>Kategoria</span>
+      <select [ngModel]="categoryId()" (ngModelChange)="onCategoryChange($event)">
+        <option value="">Wszystkie</option>
+        @for (category of categories(); track category.categoryId) {
+          <option [value]="category.categoryId">{{ category.name }}</option>
         }
       </select>
     </label>
