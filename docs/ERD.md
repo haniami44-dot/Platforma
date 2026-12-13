@@ -11,8 +11,8 @@
 1.  System ma dwa typy profili: Student oraz Employer. Konto użytkownika
     jest wspólne.
 2.  Użytkownik może mieć maksymalnie jeden profil studenta albo jeden
-    profil pracodawcy. Konto `USER` tworzy backend automatycznie przy
-    pierwszym `GET /api/users/me` (dane z tokena Microsoft). Rolę
+    profil pracodawcy. Konto `USER` tworzy backend po potwierdzeniu
+    pierwszego logowania. Rolę
     użytkownika wyznacza pierwszy utworzony profil (Student albo
     Employer); do tego czasu użytkownik nie ma typu profilu.
 3.  Jedna oferta (`Offer`) ma dokładnie jedno zadanie (`Task`). Zadanie
@@ -39,10 +39,8 @@
     aplikacji. Kontrolę dostępu realizuje backend.
 12. Przekroczenie terminu wysłania jest dozwolone. Backend zapisuje
     faktyczny czas wysłania i wylicza, czy zgłoszenie było spóźnione.
-13. Logowanie odbywa się przez Microsoft identity provider / Microsoft
-    Authenticator. Aplikacja nie przechowuje własnego hasła użytkownika,
-    a uwierzytelnianie jest w całości delegowane do Microsoft (brak
-    rejestracji z hasłem i resetowania hasła).
+13. Logowanie odbywa się przez Google, Microsoft lub jednorazowy link
+    e-mail. Aplikacja przechowuje powiązania dostawców i sesje w PostgreSQL.
 14. Moderacja zadań jest poza MVP. Konta pracodawców testowych
     zatwierdza ręcznie administrator (`Employer.IsApproved`).
 15. Limit zgłoszeń (`ApplicationLimit`) należy do oferty, nie do
@@ -55,6 +53,9 @@
 
 ``` mermaid
 erDiagram
+    USER ||--o{ EXTERNAL_LOGIN : "ma powiązanie"
+    USER ||--o{ LOGIN_SESSION : "ma sesję"
+    USER o|--o{ EMAIL_LOGIN_LINK : "ma link"
     USER ||--o| STUDENT : "ma profil"
     USER ||--o| EMPLOYER : "ma profil"
     EMPLOYER ||--o{ OFFER : publikuje
@@ -69,6 +70,7 @@ erDiagram
     APPLICATION ||--o| SUBMISSION : ma
     SUBMISSION ||--o{ ATTACHMENT : zawiera
     TASK ||--o{ RUBRIC_CRITERION : definiuje
+    ATTACHMENT ||--|| ATTACHMENT_CONTENT : przechowuje
     RUBRIC_CRITERION ||--|{ CRITERION_LEVEL : posiada
     SUBMISSION ||--o| EVALUATION : otrzymuje
     EMPLOYER ||--o{ EVALUATION : wystawia
@@ -79,12 +81,32 @@ erDiagram
 
     USER {
         uuid UserId PK
-        string ExternalSubject UK
         string Email UK
+        datetime EmailVerifiedAt
         string FirstName
         string LastName
         datetime CreatedAt
         datetime UpdatedAt
+    }
+    EXTERNAL_LOGIN {
+        string Provider PK
+        string Issuer PK
+        string Subject PK
+        uuid UserId FK
+    }
+    LOGIN_SESSION {
+        string TokenHash PK
+        uuid UserId FK
+        datetime ExpiresAt
+    }
+    EMAIL_LOGIN_LINK {
+        string TokenHash PK
+        string BrowserHash
+        string Email
+        uuid UserId FK
+        datetime CreatedAt
+        datetime ExpiresAt
+        datetime UsedAt
     }
     STUDENT {
         uuid UserId PK,FK
@@ -180,10 +202,13 @@ erDiagram
         uuid AttachmentId PK
         uuid SubmissionId FK
         string FileName
-        string StorageKey
         string ContentType
         bigint FileSizeBytes
         datetime UploadedAt
+    }
+    ATTACHMENT_CONTENT {
+        uuid AttachmentId PK,FK
+        bytea Bytes
     }
     RUBRIC_CRITERION {
         uuid CriterionId PK
@@ -229,13 +254,12 @@ erDiagram
 
 ### USER
 
-Wspólne dane konta. `ExternalSubject` przechowuje stabilny identyfikator
-użytkownika zwrócony przez dostawcę tożsamości Microsoft. Nie przechowuj
-tokenów ani haseł w tej tabeli.
+Wspólne dane konta. Identyfikatory Google i Microsoft są przechowywane
+w `EXTERNAL_LOGIN`. W tabelach sesji i jednorazowych linków
+przechowujemy skróty kluczy.
 
 -   `UserId` --- PK, UUID.
--   `ExternalSubject` --- wymagane, unikalne.
--   `Email` --- wymagane, unikalne.
+-   `Email` --- wymagane, unikalne. `EmailVerifiedAt` ustawia potwierdzenie linku.
 -   `FirstName`, `LastName` --- wymagane.
 -   `CreatedAt`, `UpdatedAt` --- znaczniki czasu UTC.
 
@@ -337,9 +361,10 @@ Aplikacja studenta na zadanie.
 -   `AppliedAt` --- moment utworzenia aplikacji.
 -   `StartedAt` --- ustawiany przez backend przy rozpoczęciu zadania.
 -   `EndsAt` --- koniec limitu czasu, ustawiany przez backend przy
-    rozpoczęciu zadania; `NULL` przed startem. Reguła wyliczania
-    (m.in. start po `Task.Deadline`) jest decyzją backendu --- zob.
-    „Otwarte decyzje” w `API_CONTRACT.md`.
+    rozpoczęciu zadania; `NULL` przed startem. Jeśli ustawiono termin oddania
+    `Task.Deadline`, po jego nadejściu zadanie nie może zostać rozpoczęte.
+    `EndsAt` to wcześniejsza z dat: `StartedAt + TimeLimitMinutes` i
+    `Task.Deadline`. Przy braku terminu obowiązuje sam limit czasu.
 -   `SubmittedAt` --- ustawiany przy wysłaniu zgłoszenia.
 -   `InvitedToNextStage` --- niezależna informacja o zaproszeniu do
     kolejnego etapu; nie wynika z `IsPassed`.
@@ -358,10 +383,8 @@ Jedno zgłoszenie na aplikację.
 -   Maksymalnie 3 załączniki na zgłoszenie, każdy do
     `Task.MaxFileSizeBytes` (domyślnie 10 MB).
 -   `IsLate` wylicza backend na podstawie `SubmittedAt` i
-    `Application.EndsAt` (oraz ewentualnie `Task.Deadline`, wg decyzji
-    backendu). Można je przechowywać jako migawkę decyzji z chwili
-    wysłania.
--   `StorageKey` wskazuje plik w prywatnym storage, nie publiczny URL.
+    `Application.EndsAt`. Zapisuje tę flagę w chwili wysłania zgłoszenia.
+-   Bajty pliku są w prywatnej tabeli `ATTACHMENT_CONTENT`, powiązanej po `AttachmentId`.
 -   Pliki należy autoryzować przy pobieraniu. Waliduj rozszerzenie, MIME
     type i rozmiar po stronie serwera; dozwolone rozszerzenia to
     przecięcie `Task.ResponseFormat` z listą: `pdf`, `docx`, `xlsx`,
@@ -421,7 +444,7 @@ etapu.
 
 Wymagane ograniczenia:
 
--   `UNIQUE(USER.ExternalSubject)`, `UNIQUE(USER.Email)`.
+-   `UNIQUE(USER.Email)`, `UNIQUE(EXTERNAL_LOGIN.UserId, EXTERNAL_LOGIN.Provider)`.
 -   `UNIQUE(TASK.OfferId)`.
 -   `UNIQUE(APPLICATION.StudentId, APPLICATION.TaskId)`.
 -   `UNIQUE(SUBMISSION.ApplicationId)`.

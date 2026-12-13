@@ -16,9 +16,9 @@
     zapisane tak, jak w tabeli poniżej.
 -   Identyfikatory: UUID.
 -   Daty: ISO 8601 w UTC, np. `2026-12-11T11:30:00Z`.
--   Uwierzytelnianie: wyłącznie Microsoft identity provider; API
-    przyjmuje i weryfikuje token Bearer. Brak własnej rejestracji z
-    hasłem i resetowania hasła.
+-   Uwierzytelnianie: Google, Microsoft lub jednorazowy link e-mail.
+    Backend wydaje ciasteczko sesyjne. Żądania zmieniające dane wymagają
+    nagłówka `X-XSRF-TOKEN` z tokenem zwróconym przez `GET /api/auth/csrf`.
 -   Autoryzacja: typ profilu `Student`, `Employer` oraz kontrola
     własności zasobów.
 -   Błędy: format z sekcji 14. Błędy walidacji zwracaj jako `400` z
@@ -60,12 +60,23 @@ oceny" to aplikacje ze statusem `SubmittedForReview`.
 
 ## 2. Uwierzytelnianie i użytkownik
 
+-   `GET /api/auth/methods` zwraca dostępność metod logowania i stan powiązań konta.
+-   `GET /api/auth/external/{provider}/start` rozpoczyna logowanie przez
+    `google` lub `microsoft`. Parametr `link=true` rozpoczyna powiązanie z
+    bieżącym kontem. Po powrocie użytkownik zatwierdza je przez
+    `POST /api/auth/external/link`.
+-   `POST /api/auth/email/request` przyjmuje `email`, opcjonalny `returnUrl`
+    oraz tryb `login`, `external` albo `verify` i zwraca `202`.
+    `POST /api/auth/email/confirm` przyjmuje `token` i zwraca `returnUrl`.
+    Link jest jednorazowy, ważny 15 minut i wymaga przeglądarki, która go zamówiła.
+-   `POST /api/auth/logout` unieważnia sesję i zwraca `204`.
+
 ### `GET /api/users/me`
 
-Zwraca aktualnie zalogowanego użytkownika. **Przy pierwszym wywołaniu
-backend tworzy konto `USER`** na podstawie danych z tokena Microsoft.
-Użytkownik wybiera rolę przy uzupełnianiu profilu (pierwsze
-`PUT /api/students/me` albo `PUT /api/employers/me`).
+Zwraca aktualnie zalogowanego użytkownika. Konto powstaje przy
+potwierdzeniu pierwszego logowania. Użytkownik wybiera rolę przy
+uzupełnianiu profilu (pierwsze `PUT /api/students/me` albo
+`PUT /api/employers/me`).
 
 **200**
 
@@ -571,9 +582,12 @@ raz (status `NotStarted` → `InProgress`). W innym statusie:
 }
 ```
 
-`endsAt` oblicza backend (patrz „Otwarte decyzje" w sekcji 16).
-Frontendowy timer służy wyłącznie do prezentacji. Backend nie może
-polegać na zegarze przeglądarki.
+`Task.Deadline` to termin oddania zadania. Jeśli go ustawiono, od tego
+momentu `POST .../start` zwraca `409 INVALID_APPLICATION_STATE`.
+Backend wylicza `endsAt` jako wcześniejszą z dat: `startedAt + timeLimitMinutes`
+i `Task.Deadline`. Bez terminu oddania obowiązuje sam limit czasu.
+Frontend wyświetla licznik na podstawie `endsAt`. Wysłanie po `endsAt`
+pozostaje możliwe i otrzymuje `isLate: true`.
 
 ## 6. Zgłoszenie i pliki
 
@@ -605,7 +619,7 @@ Backend:
     pliku i rozmiar każdego pliku.
 4.  Zapisuje pliki w prywatnym storage.
 5.  Zapisuje `SubmittedAt` według zegara serwera.
-6.  Wylicza `IsLate` (patrz sekcja 16).
+6.  Wylicza `IsLate` jako `SubmittedAt > EndsAt`.
 7.  Zmienia status aplikacji na `SubmittedForReview`.
 8.  Blokuje dalszą edycję.
 
@@ -1108,31 +1122,18 @@ Frontend wyświetla własne polskie komunikaty na podstawie `code`;
 
 ## 16. Otwarte decyzje dla backend developera
 
-1.  **Start po terminie i wyliczanie `endsAt` / `isLate`.** Do
-    rozstrzygnięcia przez backend. Frontend zawsze tylko wyświetla
-    `endsAt` i `isLate` z odpowiedzi. Propozycja (najprostsza):
-    -   `Task.Deadline` to ostatni moment na **rozpoczęcie** zadania;
-        po nim `POST .../start` zwraca `409 INVALID_APPLICATION_STATE`
-        (a oferta/zadanie może być traktowane jako zakończone);
-    -   `endsAt = startedAt + timeLimitMinutes`;
-    -   `isLate = submittedAt > endsAt`.
-    Alternatywa: `endsAt = min(startedAt + timeLimitMinutes, deadline)`.
-    Niezależnie od wariantu wysłanie po `endsAt` jest dozwolone i
-    oznaczane `isLate: true`.
-2.  **Konfiguracja Microsoft:** typ kont (prywatne/organizacyjne),
-    `clientId`, authority, scope API i redirect URI frontendu. Czy w
-    środowisku testowym będzie tryb deweloperski logowania.
-3.  **CORS** dla adresu frontendu.
-4.  **Filtr `skillIds`:** propozycja --- oferta musi wymagać
-    **wszystkich** wskazanych umiejętności (wybór kolejnych umiejętności
-    zawęża wyniki). `city` i `search` --- dopasowanie fragmentu tekstu
-    bez rozróżniania wielkości liter.
-5.  **Limity tekstu:** `description` (propozycja 10000 znaków),
-    `feedback` (propozycja 2000), `comment` (200).
+1.  **Konfiguracja wdrożenia:** rejestracje Google i Microsoft, publiczny
+    adres aplikacji i serwer SMTP. Frontend i API korzystają z jednego
+    publicznego adresu. W trybie lokalnym `/api` przekazuje proxy Angulara.
+
+W MVP filtr `skillIds` wymaga wszystkich wskazanych umiejętności.
+`city` i `search` dopasowują fragment tekstu bez rozróżniania wielkości
+liter. Limity tekstu wynoszą 10000 znaków dla odpowiedzi, 2000 dla
+ogólnego feedbacku i 200 dla komentarza do kryterium.
 
 ## 17. Zakres MVP i kolejność implementacji
 
-1.  Uwierzytelnianie Microsoft oraz profile Student/Employer.
+1.  Logowanie przez Google, Microsoft lub e-mail oraz profile Student/Employer.
 2.  Kategorie, umiejętności i filtrowanie ofert.
 3.  Tworzenie oferty i jednego przypisanego zadania wraz z rubryką.
 4.  Publikacja i przeglądanie ofert.
