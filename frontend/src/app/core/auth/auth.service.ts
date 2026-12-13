@@ -1,57 +1,108 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, map, of, tap } from 'rxjs';
+import { Observable, catchError, finalize, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { UsersService } from '../api/users.service';
 import { UserDto } from '../models/api.models';
 
-const TOKEN_KEY = 'auth.token';
-/** Tryb testowy: stały token zamiast prawdziwego tokena Microsoft. */
+export type ExternalProvider = 'google' | 'microsoft';
+
+export interface AuthMethods {
+  google: boolean;
+  microsoft: boolean;
+  email: boolean;
+  developmentMailbox: boolean;
+  linked: ExternalProvider[];
+  accountEmail: string | null;
+  emailVerified: boolean;
+  external: { provider: ExternalProvider; needsEmail: boolean; canLink: boolean; email: string | null } | null;
+}
+
+const MOCK_TOKEN_KEY = 'auth.mockToken';
 const MOCK_TOKEN = 'mock-microsoft-token';
 
-/**
- * Stan logowania. Teraz: logowanie symulowane (tylko przy environment.useMockApi).
- * Docelowo login()/logout() zostaną podmienione na MSAL (Microsoft), a token będzie
- * pochodził z MSAL - reszta aplikacji (guardy, interceptor, strony) się nie zmieni.
- */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  private readonly http = inject(HttpClient);
   private readonly users = inject(UsersService);
+  private readonly base = `${environment.apiUrl}/auth`;
+  private inFlight: Observable<UserDto | null> | undefined;
+  private loaded = false;
 
-  readonly token = signal<string | null>(sessionStorage.getItem(TOKEN_KEY));
+  readonly useMock = environment.useMockApi;
   readonly user = signal<UserDto | null>(null);
-  readonly isLoggedIn = computed(() => this.token() !== null);
-  /** Czy da się zalogować w tej konfiguracji (na razie tylko tryb mock). */
-  readonly canLogin = environment.useMockApi;
+  readonly isLoggedIn = computed(() => this.user() !== null);
 
-  /** Symuluje logowanie Microsoft i pobiera konto (backend tworzy je przy pierwszym GET /users/me). */
-  login(): Observable<UserDto | null> {
-    sessionStorage.setItem(TOKEN_KEY, MOCK_TOKEN);
-    this.token.set(MOCK_TOKEN);
+  mockToken(): string | null {
+    return this.useMock ? sessionStorage.getItem(MOCK_TOKEN_KEY) : null;
+  }
+
+  loginMock(): Observable<UserDto | null> {
+    sessionStorage.setItem(MOCK_TOKEN_KEY, MOCK_TOKEN);
     return this.refreshUser();
   }
 
-  logout(): void {
-    sessionStorage.removeItem(TOKEN_KEY);
-    this.token.set(null);
-    this.user.set(null);
+  methods(): Observable<AuthMethods> {
+    return this.http.get<AuthMethods>(`${this.base}/methods`);
   }
 
-  /** Zwraca zapamiętanego użytkownika albo pobiera go z API (null = niezalogowany). */
+  startExternal(provider: ExternalProvider, returnUrl: string, link: boolean): void {
+    const params = new URLSearchParams({ returnUrl });
+    if (link) params.set('link', 'true');
+    window.location.assign(`${this.base}/external/${provider}/start?${params}`);
+  }
+
+  requestEmail(email: string, returnUrl: string, mode: 'login' | 'external' | 'verify'): Observable<void> {
+    return this.http.post<void>(`${this.base}/email/request`, { email, returnUrl, mode });
+  }
+
+  confirmEmail(token: string): Observable<{ returnUrl: string }> {
+    return this.http.post<{ returnUrl: string }>(`${this.base}/email/confirm`, { token });
+  }
+
+  confirmExternalLink(): Observable<{ returnUrl: string }> {
+    return this.http.post<{ returnUrl: string }>(`${this.base}/external/link`, {});
+  }
+
+  logout(): Observable<void> {
+    if (this.useMock) {
+      sessionStorage.removeItem(MOCK_TOKEN_KEY);
+      this.clearUser();
+      return of(undefined);
+    }
+
+    return this.http.post<void>(`${this.base}/logout`, {}).pipe(
+      catchError((error: HttpErrorResponse) => error.status === 401 ? of(undefined) : throwError(() => error)),
+      tap(() => this.clearUser()),
+    );
+  }
+
   ensureUser(): Observable<UserDto | null> {
-    if (!this.isLoggedIn()) return of(null);
-    const cached = this.user();
-    return cached ? of(cached) : this.refreshUser();
+    return this.loaded ? of(this.user()) : this.refreshUser();
   }
 
-  /** Ponowne pobranie użytkownika, np. po uzupełnieniu profilu. */
   refreshUser(): Observable<UserDto | null> {
-    return this.users.me().pipe(
-      tap((user) => this.user.set(user)),
-      map((user): UserDto | null => user),
-      catchError(() => {
-        this.logout(); // 401 lub błąd: traktujemy sesję jako nieważną
+    if (this.useMock && !this.mockToken()) {
+      this.clearUser();
+      return of(null);
+    }
+
+    return (this.inFlight ??= this.users.me().pipe(
+      tap((user) => {
+        this.user.set(user);
+        this.loaded = true;
+      }),
+      catchError((error: HttpErrorResponse) => {
+        if (error.status === 401) this.clearUser();
         return of(null);
       }),
-    );
+      finalize(() => { this.inFlight = undefined; }),
+      shareReplay(1),
+    ));
+  }
+
+  private clearUser(): void {
+    this.user.set(null);
+    this.loaded = true;
   }
 }

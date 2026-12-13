@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 
@@ -20,6 +20,9 @@ import { AuthService } from '../core/auth/auth.service';
             <a routerLink="/aplikacje" routerLinkActive="active">Moje rekrutacje</a>
           }
         }
+        @if (auth.isLoggedIn()) {
+          <a routerLink="/logowanie" [queryParams]="{ manage: true }">Metody logowania</a>
+        }
       </nav>
       <div class="actions">
         @if (!auth.isLoggedIn()) {
@@ -27,13 +30,16 @@ import { AuthService } from '../core/auth/auth.service';
         }
         @if (auth.user(); as user) {
           <a class="user" [routerLink]="user.profileType === 'Employer' ? '/panel/profil' : '/profil'"
-            title="{{ user.profileType === 'Employer' ? 'Profil firmy' : 'Mój profil' }} ({{ user.email }})">{{ user.firstName }} {{ user.lastName }}</a>
-          <button type="button" class="btn btn--primary" (click)="logout()">Wyloguj</button>
+            title="{{ user.profileType === 'Employer' ? 'Profil firmy' : 'Mój profil' }} ({{ user.email }})">{{ (user.firstName + ' ' + user.lastName).trim() || user.email }}</a>
+          <button type="button" class="btn btn--primary" (click)="logout()" [disabled]="loggingOut()">Wyloguj</button>
         } @else {
           <a class="btn btn--primary" routerLink="/logowanie" [queryParams]="{ returnUrl: router.url }">Zaloguj się</a>
         }
       </div>
     </header>
+    @if (logoutFailed()) {
+      <p class="logout-error" role="alert">Nie udało się wylogować. Spróbuj ponownie.</p>
+    }
   `,
   styles: `
     .header {
@@ -78,6 +84,7 @@ import { AuthService } from '../core/auth/auth.service';
       gap: 12px;
     }
     .user { font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; }
+    .logout-error { color: #9b1c1c; max-width: 1052px; margin: 0 auto; padding: 0 24px; }
     .user:hover { text-decoration: underline; }
     @media (max-width: 560px) {
       .header { flex-wrap: wrap; gap: 12px; }
@@ -88,12 +95,23 @@ export class SiteHeader implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly router = inject(Router);
 
+  protected readonly loggingOut = signal(false);
+  protected readonly logoutFailed = signal(false);
+
   ngOnInit(): void {
     this.auth.ensureUser().subscribe(); // po odświeżeniu strony przywróć nazwę zalogowanego
   }
 
   protected logout(): void {
-    this.auth.logout();
-    void this.router.navigateByUrl('/oferty');
+    this.loggingOut.set(true);
+    this.logoutFailed.set(false);
+    this.auth.logout().subscribe({
+      next: () => void this.router.navigateByUrl('/oferty'),
+      error: () => {
+        this.loggingOut.set(false);
+        this.logoutFailed.set(true);
+      },
+      complete: () => this.loggingOut.set(false),
+    });
   }
 }
