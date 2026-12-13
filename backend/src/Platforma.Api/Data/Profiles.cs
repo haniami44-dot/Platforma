@@ -1,0 +1,25 @@
+namespace Platforma.Api.Data;
+
+public sealed class StudentProfile
+{
+    public UserAccount Account { get; init; } = null!;
+    public Guid UserId { get; init; }
+    public string? University { get; set; }
+    public string? FieldOfStudy { get; set; }
+    public DateTime? TermsAcceptedAt { get; set; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+public sealed class EmployerProfile
+{
+    public Guid UserId { get; init; }
+    public required string CompanyName { get; set; }
+    public string? CompanyDescription { get; set; }
+    public string? Industry { get; set; }
+    public required string RecruiterFirstName { get; set; }
+    public required string RecruiterLastName { get; set; }
+    public bool IsApproved { get; set; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime UpdatedAt { get; set; }
+}
