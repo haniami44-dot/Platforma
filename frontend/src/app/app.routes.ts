@@ -46,6 +46,11 @@ export const routes: Routes = [
     loadComponent: () => import('./student/login/login-page').then((m) => m.LoginPage),
   },
   {
+    path: 'logowanie/potwierdz',
+    title: 'Potwierdź logowanie',
+    loadComponent: () => import('./student/login/email-confirm-page').then((m) => m.EmailConfirmPage),
+  },
+  {
     path: 'profil',
     title: 'Mój profil',
     canActivate: [accessGuard({ requireProfile: true })],

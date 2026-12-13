@@ -8,7 +8,7 @@ Dokumentacja produktu i kontrakt API: [`../docs`](../docs). Typy DTO
 ```bash
 cd frontend
 npm install
-npm start          # http://localhost:4200, domyślnie z Mock API
+npm start          # http://localhost:4200, lokalne API na porcie 5000
 npm run build      # build produkcyjny (prawdziwe API)
 npm test           # testy jednostkowe (Vitest)
 ```
@@ -19,12 +19,12 @@ Jedno miejsce konfiguracji: `src/environments/`.
 
 | Plik                         | Używany przez       | `useMockApi` |
 |------------------------------|---------------------|--------------|
-| `environment.development.ts` | `ng serve`          | `true`       |
+| `environment.development.ts` | `ng serve`          | `false`       |
 | `environment.ts`             | `ng build` (prod.)  | `false`      |
 
-Aby pracować z prawdziwym backendem lokalnie: ustaw `useMockApi: false` w
-`environment.development.ts` i wskaż adres backendu w `proxy.conf.json`
-(`/api` jest przekierowywane przez dev-server).
+Uruchom backend zgodnie z [instrukcją](../backend/README.md). Dev-server
+przekierowuje `/api` na `localhost:5000` przez `proxy.conf.json`.
+Aby użyć symulacji, ustaw `useMockApi: true` w `environment.development.ts`.
 
 Symulacja stanów w Mock API (parametr w adresie strony):
 `/oferty?mock=error`, `/oferty?mock=empty`, `/oferty?mock=slow`, a w panelu pracodawcy `/panel?mock=unapproved` (konto niezatwierdzone) i `/panel?mock=empty` (brak ofert).

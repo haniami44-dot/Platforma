@@ -1,0 +1,81 @@
+.login-card {
+  width: min(100%, 480px);
+  padding: clamp(24px, 6vw, 40px);
+  margin: clamp(24px, 7vh, 68px) auto;
+  border: 1px solid #dfeaf6;
+  box-shadow: 0 18px 52px rgb(34 65 108 / 10%);
+}
+
+.login-heading { margin-bottom: 26px; }
+h1 { margin: 0 0 8px; font-size: clamp(24px, 5vw, 31px); letter-spacing: -.025em; }
+.login-heading p, .help { margin: 0; color: var(--muted); font-size: 14px; }
+
+.providers, .email-form { display: grid; gap: 12px; }
+.provider {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 13px;
+  align-items: center;
+  min-height: 54px;
+  padding: 10px 15px;
+  border: 1px solid #c8d6e5;
+  border-radius: 12px;
+  background: white;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, box-shadow .15s;
+}
+.provider:enabled:hover {
+  background: #f5faff;
+  border-color: #57a9e3;
+  box-shadow: 0 3px 12px rgb(35 108 164 / 12%);
+}
+.provider:disabled { background: #f8fafc; cursor: not-allowed; }
+.provider-note { font-size: 11px; font-weight: 550; color: var(--muted); }
+.google-icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  background: url('/branding/google.png') center / 42px no-repeat;
+}
+.divider {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  margin: 20px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.divider::before, .divider::after { content: ''; height: 1px; background: #dfe8f3; flex: 1; }
+.email-form { gap: 9px; }
+label { font-size: 13px; font-weight: 650; }
+input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 13px;
+  border: 1px solid #bfcfe0;
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+}
+.submit {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 49px;
+  font-size: 14px;
+  color: #0c2d4d;
+}
+.submit:enabled:hover { background: #73c2ff; }
+button:focus-visible, input:focus-visible { outline: 3px solid #236fbb; outline-offset: 3px; }
+.help { margin-top: 16px; font-size: 12px; overflow-wrap: anywhere; }
+.feedback { padding: 12px; margin: 14px 0 0; border-radius: 10px; background: #eaf5ff; font-size: 13px; }
+.feedback--error { margin: 0 0 16px; color: #9b1c1c; background: #fff1f1; }
+.back-link { margin: 16px 0 0; }

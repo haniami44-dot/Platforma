@@ -1,6 +1,5 @@
-// Konfiguracja deweloperska (`ng serve`). Aby pracować z prawdziwym backendem,
-// zmień useMockApi na false (dev-server przekieruje /api przez proxy.conf.json).
+// Lokalne zapytania /api trafiają przez proxy do backendu na porcie 5000.
 export const environment = {
-  useMockApi: true,
+  useMockApi: false,
   apiUrl: '/api',
 };
