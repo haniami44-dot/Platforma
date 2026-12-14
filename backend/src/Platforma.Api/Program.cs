@@ -9,6 +9,15 @@ using Platforma.Api.Offers;
 using Platforma.Api.Users;
 
 var builder = WebApplication.CreateBuilder(args);
+if (args is ["--migrate"])
+{
+    await using var database = new PlatformaDbContext(new DbContextOptionsBuilder<PlatformaDbContext>()
+        .UseNpgsql(builder.Configuration.GetConnectionString("Platforma"))
+        .Options);
+    await database.Database.MigrateAsync();
+    return;
+}
+
 var authSettings = new AuthSettings(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(authSettings);
 builder.Services.AddScoped<LoginSessions>();
@@ -43,6 +52,12 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+var hasFrontend = app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists;
+if (hasFrontend)
+{
+    app.UseStaticFiles();
+}
+
 app.UseStatusCodePages(async context =>
 {
     var response = context.HttpContext.Response;
@@ -89,6 +104,10 @@ app.Use(async (context, next) =>
 });
 
 AuthEndpoints.Map(app);
+app.MapGet("/health", async (PlatformaDbContext database, CancellationToken cancellationToken) =>
+    await database.Database.CanConnectAsync(cancellationToken)
+        ? Results.Ok()
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 app.MapGet("/api/users/me", UserEndpoints.GetMe).RequireAuthorization();
 ProfileEndpoints.Map(app);
 OfferEndpoints.Map(app);
@@ -97,4 +116,9 @@ CatalogEndpoints.Map(app);
 ApplicationEndpoints.Map(app);
 SubmissionEndpoints.Map(app);
 EvaluationEndpoints.Map(app);
+if (hasFrontend)
+{
+    app.MapFallback("/api/{**path}", () => Results.NotFound());
+    app.MapFallbackToFile("index.html");
+}
 app.Run();
