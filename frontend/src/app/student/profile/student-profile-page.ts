@@ -27,7 +27,7 @@ import { ProfileSkills } from './profile-skills';
           <button type="button" class="btn btn--primary" (click)="load()">Spróbuj ponownie</button>
         </app-state-message>
       } @else {
-        <p class="hint">Adres e-mail pochodzi z konta Microsoft: <strong>{{ email() }}</strong></p>
+        <p class="hint">Adres e-mail konta: <strong>{{ email() }}</strong></p>
         <div class="grid">
           <label class="field">
             <span>Imię *</span>
