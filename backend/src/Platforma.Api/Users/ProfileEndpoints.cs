@@ -11,6 +11,7 @@ internal static class ProfileEndpoints
         var student = app.MapGroup("/api/students/me").RequireAuthorization();
         student.MapGet("", GetStudent);
         student.MapPut("", PutStudent);
+        StudentSkillEndpoints.Map(student);
 
         var employer = app.MapGroup("/api/employers/me").RequireAuthorization();
         employer.MapGet("", GetEmployer);

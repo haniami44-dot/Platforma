@@ -361,6 +361,27 @@ namespace Platforma.Api.Data.Migrations
                     b.ToTable("students", (string)null);
                 });
 
+            modelBuilder.Entity("Platforma.Api.Data.StudentSkill", b =>
+                {
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SkillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DeclaredLevel")
+                        .HasColumnType("integer");
+
+                    b.HasKey("StudentId", "SkillId");
+
+                    b.HasIndex("SkillId");
+
+                    b.ToTable("student_skills", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_student_skills_DeclaredLevel", " \"DeclaredLevel\" BETWEEN 0 AND 3 ");
+                        });
+                });
+
             modelBuilder.Entity("Platforma.Api.Data.UserAccount", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -869,6 +890,21 @@ namespace Platforma.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("Platforma.Api.Data.StudentSkill", b =>
+                {
+                    b.HasOne("Platforma.Api.Offers.Skill", null)
+                        .WithMany()
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Platforma.Api.Data.StudentProfile", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Platforma.Api.Offers.CriterionLevel", b =>

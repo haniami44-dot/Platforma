@@ -23,3 +23,10 @@ public sealed class EmployerProfile
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; set; }
 }
+
+internal sealed class StudentSkill
+{
+    public Guid StudentId { get; init; }
+    public Guid SkillId { get; init; }
+    public int DeclaredLevel { get; set; }
+}

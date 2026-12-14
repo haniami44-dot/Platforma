@@ -15,6 +15,7 @@ public sealed class PlatformaDbContext(DbContextOptions<PlatformaDbContext> opti
     internal DbSet<RecruitmentTask> Tasks => Set<RecruitmentTask>();
     internal DbSet<Category> Categories => Set<Category>();
     internal DbSet<Skill> Skills => Set<Skill>();
+    internal DbSet<StudentSkill> StudentSkills => Set<StudentSkill>();
     internal DbSet<Application> Applications => Set<Application>();
     internal DbSet<Submission> Submissions => Set<Submission>();
     internal DbSet<Attachment> Attachments => Set<Attachment>();
@@ -36,6 +37,13 @@ public sealed class PlatformaDbContext(DbContextOptions<PlatformaDbContext> opti
         student.HasKey(profile => profile.UserId);
         user.HasOne(account => account.Student).WithOne(profile => profile.Account)
             .HasForeignKey<StudentProfile>(profile => profile.UserId);
+
+        var studentSkill = modelBuilder.Entity<StudentSkill>();
+        studentSkill.ToTable("student_skills", table => table.HasCheckConstraint(
+            "CK_student_skills_DeclaredLevel", """ "DeclaredLevel" BETWEEN 0 AND 3 """));
+        studentSkill.HasKey(item => new { item.StudentId, item.SkillId });
+        studentSkill.HasOne<StudentProfile>().WithMany().HasForeignKey(item => item.StudentId);
+        studentSkill.HasOne<Skill>().WithMany().HasForeignKey(item => item.SkillId);
 
         var employer = modelBuilder.Entity<EmployerProfile>();
         employer.ToTable("employers");

@@ -702,13 +702,16 @@ paginacji):
 }
 ```
 
-### Umiejętności studenta --- po pierwszym przepływie
+### Umiejętności studenta
 
-Endpointy zostają w kontrakcie, ale frontend nie implementuje ich w
-pierwszym przepływie (profil kompetencji jest na później).
+Oba endpointy wymagają zalogowania i profilu studenta.
 
 -   `GET /api/students/me/skills` --- zwraca umiejętności studenta z
-    rozróżnieniem na deklarowane i potwierdzone.
+    rozróżnieniem na deklarowane i potwierdzone. Poziom potwierdzony to
+    najwyższy poziom wymagany dla umiejętności w zaliczonym zadaniu
+    z wynikiem co najmniej 70%. Zadanie bez przypisanego poziomu nie
+    potwierdza poziomu. Licznik obejmuje wszystkie zaliczone zadania
+    dla umiejętności, a średnia wszystkie jej ocenione zadania.
 
 ``` json
 {
@@ -728,6 +731,8 @@ pierwszym przepływie (profil kompetencji jest na później).
 
 -   `PUT /api/students/me/skills` --- aktualizuje wyłącznie deklarowane
     umiejętności (`StudentSkill`) i poziomy deklarowane (0--3).
+    Zastępuje całą listę deklaracji. Pusta lista usuwa wszystkie deklaracje.
+    Odpowiedź **200** ma ten sam format co GET.
     Poziom potwierdzony jest wyliczany przez backend z historii ocen;
     nie ma endpointu pozwalającego ustawić `confirmedLevel`.
 
