@@ -57,8 +57,8 @@ access through the original registration until the account can be linked.
 
 After signing in, use `GET` and `PUT` at `/api/students/me` or
 `/api/employers/me`. The first successful `PUT` sets the profile type. A request
-to create the other type returns `409 PROFILE_TYPE_CONFLICT`. In Development, new employers are approved automatically. In other environments a new employer
-starts without approval.
+to create the other type returns `409 PROFILE_TYPE_CONFLICT`. New employer profiles
+are approved automatically in all environments. Existing profiles keep their approval status.
 
 ## Offers, tasks, and rubrics
 
@@ -66,8 +66,7 @@ The migrations include the categories and skills used by the Angular frontend.
 Public clients can browse and filter open offers at `GET /api/offers`. Only the
 owner can view a draft or closed offer and read the complete task description.
 
-After a test employer has created a profile, set its `"IsApproved"` field in
-the `employers` table to `true` using its `"UserId"`. Then use this API sequence:
+After an approved employer signs in, use this API sequence:
 
 1. `POST /api/offers` creates a draft.
 2. `POST /api/offers/{offerId}/task` adds its task.

@@ -41,8 +41,8 @@
     faktyczny czas wysłania i wylicza, czy zgłoszenie było spóźnione.
 13. Logowanie odbywa się przez Google, Microsoft lub jednorazowy link
     e-mail. Aplikacja przechowuje powiązania dostawców i sesje w PostgreSQL.
-14. Moderacja zadań jest poza MVP. Konta pracodawców testowych
-    zatwierdza ręcznie administrator (`Employer.IsApproved`).
+14. Moderacja zadań jest poza MVP. Nowe profile pracodawców są
+    automatycznie zatwierdzane przy utworzeniu (`Employer.IsApproved`).
 15. Limit zgłoszeń (`ApplicationLimit`) należy do oferty, nie do
     zadania.
 16. Powiadomienia w interfejsie oraz profil kompetencji (umiejętności
@@ -282,9 +282,9 @@ Profil studenta, klucz główny jest jednocześnie FK do `USER.UserId`.
 Profil firmy/rekrutera, klucz główny jest jednocześnie FK do
 `USER.UserId`.
 
--   `IsApproved` --- domyślnie `false`; w MVP konta testowe zatwierdza
-    się ręcznie w bazie (brak moderacji i panelu administratora).
-    Zatwierdzenie jest wymagane przed publikacją ofert.
+-   `IsApproved` --- `true` przy utworzeniu profilu przez API. Obecne
+    profile zachowują swój status. Zatwierdzenie jest wymagane przed
+    publikacją ofert.
 -   Operacje pracodawcy muszą być ograniczone do jego własnych ofert i
     zgłoszeń.
 
@@ -515,8 +515,7 @@ Proponowana reguła produktu:
     zasilić danymi seed.
 -   Automatyczne podejmowanie decyzji rekrutacyjnych przez AI.
 -   Publiczne udostępnianie plików zgłoszeń.
--   Moderacja zadań przed publikacją (konta pracodawców zatwierdzane
-    ręcznie).
+-   Moderacja zadań przed publikacją.
 -   Powiadomienia w interfejsie i profil kompetencji (tabele
     `NOTIFICATION`, `STUDENT_SKILL` pozostają w modelu).
 -   Wersjonowanie rubryki (po publikacji rubryka jest zablokowana).

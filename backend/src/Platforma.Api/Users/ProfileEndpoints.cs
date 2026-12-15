@@ -86,7 +86,6 @@ internal static class ProfileEndpoints
 
     private static async Task<IResult> PutEmployer(
         EmployerProfileRequest request, ClaimsPrincipal principal, PlatformaDbContext database,
-        IWebHostEnvironment environment,
         CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -116,7 +115,7 @@ internal static class ProfileEndpoints
         {
             employer = new EmployerProfile
             {
-                IsApproved = environment.IsDevelopment(),
+                IsApproved = true,
                 UserId = account.UserId,
                 CreatedAt = now,
                 CompanyName = request.CompanyName!.Trim(),

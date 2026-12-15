@@ -182,7 +182,8 @@ profil studenta: `409 PROFILE_TYPE_CONFLICT`.
 ```
 
 **200** --- `EmployerProfileDto`. Pole `isApproved` jest tylko do
-odczytu (w MVP ustawiane ręcznie w bazie).
+odczytu. Nowy profil jest zatwierdzany automatycznie. Aktualizacja profilu
+zachowuje jego dotychczasowy status.
 
 Publikowanie ofert jest dostępne dopiero po zatwierdzeniu konta
 pracodawcy.
