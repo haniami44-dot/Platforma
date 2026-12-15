@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Platforma.Api.Applications;
@@ -52,6 +53,20 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+if (app.Configuration.GetValue<bool>("RENDER") && app.Configuration["RENDER_SERVICE_TYPE"] == "web")
+{
+    // Render terminates TLS before forwarding requests to the container.
+    // Only restore the scheme from its ingress, leaving client IP and host unchanged.
+    var forwardedHeaders = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1
+    };
+    forwardedHeaders.KnownIPNetworks.Clear();
+    forwardedHeaders.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwardedHeaders);
+}
+
 var hasFrontend = app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists;
 if (hasFrontend)
 {
