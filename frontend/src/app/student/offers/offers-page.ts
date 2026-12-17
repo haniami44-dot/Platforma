@@ -64,6 +64,22 @@ export class OffersPage implements OnInit {
     return category ? this.allSkills().filter((s) => s.categoryId === category) : this.allSkills();
   });
 
+  /** Grupy w kolejności kategorii, a w grupie alfabetycznie. */
+  protected readonly skillGroups = computed(() => {
+    const byCategory = new Map<string, SkillDto[]>();
+    for (const skill of this.visibleSkills()) {
+      const list = byCategory.get(skill.categoryId) ?? [];
+      list.push(skill);
+      byCategory.set(skill.categoryId, list);
+    }
+    return this.categories()
+      .map((category) => ({
+        category,
+        skills: (byCategory.get(category.categoryId) ?? []).sort((a, b) => a.name.localeCompare(b.name, 'pl')),
+      }))
+      .filter((group) => group.skills.length > 0);
+  });
+
   protected readonly totalPages = computed(() => {
     const r = this.result();
     return r ? Math.max(1, Math.ceil(r.totalCount / r.pageSize)) : 1;

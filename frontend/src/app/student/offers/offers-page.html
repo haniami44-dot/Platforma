@@ -74,21 +74,26 @@
 
     <div class="filters__group">
       <span>Umiejętności</span>
-      <div class="chips">
-        @for (skill of visibleSkills(); track skill.skillId) {
-          <button
-            type="button"
-            class="chip"
-            [class.chip--active]="skillIds().includes(skill.skillId)"
-            [attr.aria-pressed]="skillIds().includes(skill.skillId)"
-            (click)="toggleSkill(skill.skillId)"
-          >
-            {{ skill.name }}
-          </button>
-        } @empty {
-          <span class="muted">Brak umiejętności do wyboru.</span>
+      @if (skillGroups().length === 0) {
+        <span class="muted">Brak umiejętności do wyboru.</span>
+      } @else {
+        @for (group of skillGroups(); track group.category.categoryId) {
+          <p class="chips__title">{{ group.category.name }}</p>
+          <div class="chips">
+            @for (skill of group.skills; track skill.skillId) {
+              <button
+                type="button"
+                class="chip"
+                [class.chip--active]="skillIds().includes(skill.skillId)"
+                [attr.aria-pressed]="skillIds().includes(skill.skillId)"
+                (click)="toggleSkill(skill.skillId)"
+              >
+                {{ skill.name }}
+              </button>
+            }
+          </div>
         }
-      </div>
+      }
     </div>
 
     @if (hasFilters()) {

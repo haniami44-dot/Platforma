@@ -68,6 +68,15 @@ import {
 
       <button type="button" class="btn add" (click)="add()">+ Dodaj kryterium</button>
 
+      <div class="suggestions">
+        <p class="hint">Gotowe kryteria ze skilli ogólnych. Nie dodają się same — wybierz te, które pasują do tego zadania.</p>
+        <div class="suggestion-list">
+          @for (name of generalCriteria; track name) {
+            <button type="button" class="btn" [disabled]="hasCriterion(name)" (click)="addSuggested(name)">{{ name }}</button>
+          }
+        </div>
+      </div>
+
       @if (submitted() && validation().general; as g) { <p class="msg msg--warn" role="alert">{{ g }}</p> }
       @if (formError(); as message) { <p class="msg msg--err" role="alert">{{ message }}</p> }
 
@@ -89,6 +98,9 @@ import {
     .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .remove { align-self: flex-start; border: 0; background: none; color: #9b1c1c; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
     .add { align-self: flex-start; }
+    .suggestions { display: flex; flex-direction: column; gap: 8px; }
+    .suggestion-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .hint { margin: 0; color: var(--muted); font-size: 13px; }
     @media (max-width: 640px) { .levels { grid-template-columns: 1fr; } }
   `,
 })
@@ -100,6 +112,15 @@ export class RubricStep implements OnInit {
   readonly back = output<void>();
 
   protected readonly levelNumbers = LEVEL_NUMBERS;
+  /** Nazwy z kategorii „Skille ogólne”. To propozycje kryteriów, nie skille przypisane do zadania. */
+  protected readonly generalCriteria = [
+    'Analityczne myślenie',
+    'Kreatywność',
+    'Komunikacja pisemna',
+    'Skrupulatność',
+    'Prezentowanie wyników',
+    'Argumentacja',
+  ];
   protected readonly criteria = signal<CriterionDraft[]>([]);
   protected readonly validation = computed(() => validateRubric(this.criteria()));
 
@@ -129,6 +150,25 @@ export class RubricStep implements OnInit {
 
   protected add(): void {
     this.criteria.update((list) => [...list, emptyCriterion()]);
+  }
+
+  protected hasCriterion(name: string): boolean {
+    return this.criteria().some((criterion) => criterion.name.trim() === name);
+  }
+
+  /** Wstawia gotowe kryterium. Puste pierwsze pole zastępuje, żeby nie zostawiać pustego wiersza. */
+  protected addSuggested(name: string): void {
+    if (this.hasCriterion(name)) return;
+    const draft: CriterionDraft = {
+      name,
+      description: `Ocena umiejętności: ${name}.`,
+      weight: null,
+      levels: ['Brak realizacji', 'Spełnia część wymagań', 'Spełnia większość wymagań', 'Spełnia wymagania w pełni'],
+    };
+    this.criteria.update((list) => {
+      const blank = list.length === 1 && !list[0].name.trim() && !list[0].description.trim() && list[0].weight === null;
+      return blank ? [draft] : [...list, draft];
+    });
   }
 
   protected remove(index: number): void {

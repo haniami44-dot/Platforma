@@ -459,9 +459,39 @@ namespace Platforma.Api.Data.Migrations
                         },
                         new
                         {
-                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000004"),
-                            Description = "Zdrowie, uroda i wellness",
-                            Name = "Zdrowie i uroda"
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Description = "Analiza danych, statystyka i uczenie maszynowe",
+                            Name = "Analiza danych"
+                        },
+                        new
+                        {
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Description = "Projektowanie interfejsów i doświadczeń użytkownika",
+                            Name = "UX / UI"
+                        },
+                        new
+                        {
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000007"),
+                            Description = "Finanse, księgowość i bankowość",
+                            Name = "Finanse, księgowość, bankowość"
+                        },
+                        new
+                        {
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000008"),
+                            Description = "Języki obce",
+                            Name = "Języki obce"
+                        },
+                        new
+                        {
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000009"),
+                            Description = "Zarządzanie projektami i praca zespołowa",
+                            Name = "Zarządzanie projektami"
+                        },
+                        new
+                        {
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000010"),
+                            Description = "Umiejętności przydatne niezależnie od dziedziny",
+                            Name = "Skille ogólne"
                         });
                 });
 
@@ -708,7 +738,7 @@ namespace Platforma.Api.Data.Migrations
                         new
                         {
                             SkillId = new Guid("50000000-0000-4000-8000-000000000007"),
-                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
                             Name = "Excel"
                         },
                         new
@@ -734,6 +764,444 @@ namespace Platforma.Api.Data.Migrations
                             SkillId = new Guid("50000000-0000-4000-8000-000000000011"),
                             CategoryId = new Guid("c0000000-0000-4000-8000-000000000003"),
                             Name = "CRM"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000012"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "C / C++"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000013"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "JavaScript / TypeScript"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000014"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "Spring Boot"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000015"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "Angular"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000016"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "React"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000017"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "PostgreSQL"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000018"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "Testowanie oprogramowania"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000019"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "Git"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000020"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "GitHub / GitLab"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000021"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "CI/CD"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000022"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "AWS / Azure"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000023"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "Kubernetes"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000024"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000001"),
+                            Name = "Security"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000025"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "Tableau"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000026"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "NumPy"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000027"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "Pandas"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000028"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "Matplotlib"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000029"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "Seaborn"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000030"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "Scipy"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000031"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "Statsmodels"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000032"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "Scikit-learn"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000033"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "TensorFlow / PyTorch"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000034"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "ML / DL"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000035"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "AI"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000036"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "Figma"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000037"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "Canva"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000038"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "Adobe Photoshop"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000039"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "Adobe Illustrator"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000040"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "Adobe InDesign"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000041"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "Projektowanie"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000042"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "Wireframing"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000043"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "Prototypowanie"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000044"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "User flow"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000045"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000006"),
+                            Name = "Testy użyteczności"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000046"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000002"),
+                            Name = "SEM"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000047"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000002"),
+                            Name = "Copywriting"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000048"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000002"),
+                            Name = "Social media"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000049"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000002"),
+                            Name = "Kampanie marketingowe"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000050"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000002"),
+                            Name = "Reklama"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000051"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000003"),
+                            Name = "Negocjacje"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000052"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000003"),
+                            Name = "Prezentacja produktu"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000053"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000003"),
+                            Name = "Obsługa klienta"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000054"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000003"),
+                            Name = "Obsługa reklamacji"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000055"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000003"),
+                            Name = "Komunikacja"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000056"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000003"),
+                            Name = "Salesforce"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000057"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000003"),
+                            Name = "HubSpot"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000058"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000007"),
+                            Name = "Budżetowanie"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000059"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000007"),
+                            Name = "Fakturacja"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000060"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000007"),
+                            Name = "Rozliczanie kosztów"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000061"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000007"),
+                            Name = "Rachunkowość"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000062"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000007"),
+                            Name = "Podatki"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000063"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000007"),
+                            Name = "Analiza finansowa"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000064"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000008"),
+                            Name = "Angielski"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000065"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000008"),
+                            Name = "Niemiecki"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000066"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000008"),
+                            Name = "Hiszpański"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000067"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000008"),
+                            Name = "Francuski"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000068"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000008"),
+                            Name = "Włoski"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000069"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000008"),
+                            Name = "Ukraiński"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000070"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000008"),
+                            Name = "Rosyjski"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000071"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000009"),
+                            Name = "Scrum / Agile"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000072"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000009"),
+                            Name = "Jira"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000073"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000009"),
+                            Name = "Confluence"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000074"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000009"),
+                            Name = "Miro"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000075"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000009"),
+                            Name = "Trello"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000076"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000010"),
+                            Name = "Analityczne myślenie"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000077"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000010"),
+                            Name = "Kreatywność"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000078"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000010"),
+                            Name = "Komunikacja pisemna"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000079"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000010"),
+                            Name = "Skrupulatność"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000080"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000010"),
+                            Name = "Prezentowanie wyników"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000081"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000010"),
+                            Name = "Argumentacja"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000082"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "Python"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000083"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000005"),
+                            Name = "SQL"
+                        },
+                        new
+                        {
+                            SkillId = new Guid("50000000-0000-4000-8000-000000000084"),
+                            CategoryId = new Guid("c0000000-0000-4000-8000-000000000007"),
+                            Name = "Excel"
                         });
                 });
 

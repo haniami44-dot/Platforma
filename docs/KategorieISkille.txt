@@ -1,4 +1,5 @@
-IT
+Kategoria 1:
+IT:
 * Python
 * Java
 * C#
@@ -13,24 +14,30 @@ IT
 * Testowanie oprogramowania
 * Git
 * GitHub / GitLab
+* CI/CD
+* AWS / Azure
 * Docker
 * Kubernetes
+* Security
+
+Kategoria 2:
+Analiza danych:
 * Excel
 * Power BI
 * Tableau
-* Numpy
+* NumPy
 * Pandas
 * Matplotlib
 * Seaborn
 * Scipy
 * Statsmodels
 * Scikit-learn
-* Tensorflow / Pytorch
+* TensorFlow / PyTorch
+* ML / DL
 * AI
-* Security
 
 
-Kategoria 2:
+Kategoria 3:
 UX / UI:
 * Figma
 * Canva
@@ -40,13 +47,12 @@ UX / UI:
 * Projektowanie
 * Wireframing
 * Prototypowanie
-* User Flow
-* Testowanie użyteczności
+* User flow
+* Testy użyteczności
 
 
-Kategoria 3:
+Kategoria 4:
 Marketing:
-* Marketing internetowy
 * SEO
 * SEM
 * Copywriting
@@ -55,7 +61,7 @@ Marketing:
 * Reklama
 
 
-Kategoria 4:
+Kategoria 5:
 Sprzedaż:
 * Negocjacje
 * Prezentacja produktu
@@ -67,7 +73,7 @@ Sprzedaż:
 * HubSpot
 
 
-Kategoria 5:
+Kategoria 6:
 Finanse, księgowość, bankowość:
 * Budżetowanie
 * Fakturacja
@@ -77,7 +83,7 @@ Finanse, księgowość, bankowość:
 * Analiza finansowa
 
 
-Kategoria 6:
+Kategoria 7:
 Języki obce:
 * Angielski
 * Niemiecki
@@ -87,7 +93,15 @@ Języki obce:
 * Ukraiński
 * Rosyjski
 
-Kategoria 7 (DOMYŚLNE OGÓLNE SKILLE W KRYTERIACH RUBRYKI):
+Kategoria 8:
+Zarządzanie projektami:
+* Scrum / Agile
+* Jira
+* Confluence
+* Miro
+* Trello
+
+Kategoria 9 (SKILLE OGÓLNE):
 * Analityczne myślenie
 * Kreatywność
 * Komunikacja pisemna

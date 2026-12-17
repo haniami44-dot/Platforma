@@ -75,15 +75,26 @@ internal static class OfferModelConfiguration
         level.HasOne<RubricCriterion>().WithMany(item => item.Levels).HasForeignKey(item => item.CriterionId);
         level.HasIndex(item => new { item.CriterionId, item.LevelNumber }).IsUnique();
 
-        // Match the dictionary IDs already used by the Angular mock data.
+        // Identyfikatory słownika są stałe i zgodne z mockiem. Istniejących wpisów nie zmieniamy.
         var it = SeedId("c", 1);
         var marketing = SeedId("c", 2);
         var sales = SeedId("c", 3);
+        var data = SeedId("c", 5);
+        var ux = SeedId("c", 6);
+        var finance = SeedId("c", 7);
+        var languages = SeedId("c", 8);
+        var projects = SeedId("c", 9);
+        var general = SeedId("c", 10);
         category.HasData(
             new Category(it, "IT", "Technologie informacyjne"),
             new Category(marketing, "Marketing", "Marketing i komunikacja"),
             new Category(sales, "Sprzedaż", "Sprzedaż i obsługa klienta"),
-            new Category(SeedId("c", 4), "Zdrowie i uroda", "Zdrowie, uroda i wellness"));
+            new Category(data, "Analiza danych", "Analiza danych, statystyka i uczenie maszynowe"),
+            new Category(ux, "UX / UI", "Projektowanie interfejsów i doświadczeń użytkownika"),
+            new Category(finance, "Finanse, księgowość, bankowość", "Finanse, księgowość i bankowość"),
+            new Category(languages, "Języki obce", "Języki obce"),
+            new Category(projects, "Zarządzanie projektami", "Zarządzanie projektami i praca zespołowa"),
+            new Category(general, "Skille ogólne", "Umiejętności przydatne niezależnie od dziedziny"));
         skill.HasData(
             new Skill(SeedId("5", 1), "Python", it),
             new Skill(SeedId("5", 2), "C#", it),
@@ -91,11 +102,84 @@ internal static class OfferModelConfiguration
             new Skill(SeedId("5", 4), "Java", it),
             new Skill(SeedId("5", 5), "Docker", it),
             new Skill(SeedId("5", 6), "SQL", it),
-            new Skill(SeedId("5", 7), "Excel", it),
+            new Skill(SeedId("5", 7), "Excel", data),
             new Skill(SeedId("5", 8), "Power BI", it),
             new Skill(SeedId("5", 9), "SEO", marketing),
             new Skill(SeedId("5", 10), "Analiza", marketing),
-            new Skill(SeedId("5", 11), "CRM", sales));
+            new Skill(SeedId("5", 11), "CRM", sales),
+            new Skill(SeedId("5", 12), "C / C++", it),
+            new Skill(SeedId("5", 13), "JavaScript / TypeScript", it),
+            new Skill(SeedId("5", 14), "Spring Boot", it),
+            new Skill(SeedId("5", 15), "Angular", it),
+            new Skill(SeedId("5", 16), "React", it),
+            new Skill(SeedId("5", 17), "PostgreSQL", it),
+            new Skill(SeedId("5", 18), "Testowanie oprogramowania", it),
+            new Skill(SeedId("5", 19), "Git", it),
+            new Skill(SeedId("5", 20), "GitHub / GitLab", it),
+            new Skill(SeedId("5", 21), "CI/CD", it),
+            new Skill(SeedId("5", 22), "AWS / Azure", it),
+            new Skill(SeedId("5", 23), "Kubernetes", it),
+            new Skill(SeedId("5", 24), "Security", it),
+            new Skill(SeedId("5", 25), "Tableau", data),
+            new Skill(SeedId("5", 26), "NumPy", data),
+            new Skill(SeedId("5", 27), "Pandas", data),
+            new Skill(SeedId("5", 28), "Matplotlib", data),
+            new Skill(SeedId("5", 29), "Seaborn", data),
+            new Skill(SeedId("5", 30), "Scipy", data),
+            new Skill(SeedId("5", 31), "Statsmodels", data),
+            new Skill(SeedId("5", 32), "Scikit-learn", data),
+            new Skill(SeedId("5", 33), "TensorFlow / PyTorch", data),
+            new Skill(SeedId("5", 34), "ML / DL", data),
+            new Skill(SeedId("5", 35), "AI", data),
+            new Skill(SeedId("5", 36), "Figma", ux),
+            new Skill(SeedId("5", 37), "Canva", ux),
+            new Skill(SeedId("5", 38), "Adobe Photoshop", ux),
+            new Skill(SeedId("5", 39), "Adobe Illustrator", ux),
+            new Skill(SeedId("5", 40), "Adobe InDesign", ux),
+            new Skill(SeedId("5", 41), "Projektowanie", ux),
+            new Skill(SeedId("5", 42), "Wireframing", ux),
+            new Skill(SeedId("5", 43), "Prototypowanie", ux),
+            new Skill(SeedId("5", 44), "User flow", ux),
+            new Skill(SeedId("5", 45), "Testy użyteczności", ux),
+            new Skill(SeedId("5", 46), "SEM", marketing),
+            new Skill(SeedId("5", 47), "Copywriting", marketing),
+            new Skill(SeedId("5", 48), "Social media", marketing),
+            new Skill(SeedId("5", 49), "Kampanie marketingowe", marketing),
+            new Skill(SeedId("5", 50), "Reklama", marketing),
+            new Skill(SeedId("5", 51), "Negocjacje", sales),
+            new Skill(SeedId("5", 52), "Prezentacja produktu", sales),
+            new Skill(SeedId("5", 53), "Obsługa klienta", sales),
+            new Skill(SeedId("5", 54), "Obsługa reklamacji", sales),
+            new Skill(SeedId("5", 55), "Komunikacja", sales),
+            new Skill(SeedId("5", 56), "Salesforce", sales),
+            new Skill(SeedId("5", 57), "HubSpot", sales),
+            new Skill(SeedId("5", 58), "Budżetowanie", finance),
+            new Skill(SeedId("5", 59), "Fakturacja", finance),
+            new Skill(SeedId("5", 60), "Rozliczanie kosztów", finance),
+            new Skill(SeedId("5", 61), "Rachunkowość", finance),
+            new Skill(SeedId("5", 62), "Podatki", finance),
+            new Skill(SeedId("5", 63), "Analiza finansowa", finance),
+            new Skill(SeedId("5", 64), "Angielski", languages),
+            new Skill(SeedId("5", 65), "Niemiecki", languages),
+            new Skill(SeedId("5", 66), "Hiszpański", languages),
+            new Skill(SeedId("5", 67), "Francuski", languages),
+            new Skill(SeedId("5", 68), "Włoski", languages),
+            new Skill(SeedId("5", 69), "Ukraiński", languages),
+            new Skill(SeedId("5", 70), "Rosyjski", languages),
+            new Skill(SeedId("5", 71), "Scrum / Agile", projects),
+            new Skill(SeedId("5", 72), "Jira", projects),
+            new Skill(SeedId("5", 73), "Confluence", projects),
+            new Skill(SeedId("5", 74), "Miro", projects),
+            new Skill(SeedId("5", 75), "Trello", projects),
+            new Skill(SeedId("5", 76), "Analityczne myślenie", general),
+            new Skill(SeedId("5", 77), "Kreatywność", general),
+            new Skill(SeedId("5", 78), "Komunikacja pisemna", general),
+            new Skill(SeedId("5", 79), "Skrupulatność", general),
+            new Skill(SeedId("5", 80), "Prezentowanie wyników", general),
+            new Skill(SeedId("5", 81), "Argumentacja", general),
+            new Skill(SeedId("5", 82), "Python", data),
+            new Skill(SeedId("5", 83), "SQL", data),
+            new Skill(SeedId("5", 84), "Excel", finance));
     }
 
     private static Guid SeedId(string prefix, int number) => Guid.Parse($"{prefix}0000000-0000-4000-8000-{number:D12}");
