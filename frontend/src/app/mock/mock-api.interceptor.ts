@@ -56,6 +56,14 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     if (path === '/skills') return respond(200, { items: MOCK_SKILLS });
   }
 
+  if (method === 'POST' && path === '/auth/demo') return result(db.startDemo());
+  if (method === 'POST' && path === '/auth/demo/reset') {
+    if (!req.headers.get('Authorization')?.startsWith('Bearer ')) {
+      return error(401, 'UNAUTHORIZED', 'Brak lub nieprawidłowy token.');
+    }
+    return result(db.resetDemo());
+  }
+
   // ---- Endpointy wymagające zalogowania (token Bearer) ----
   const protectedRoute =
     path === '/users/me' || path === '/students/me' || path === '/students/me/skills' ||

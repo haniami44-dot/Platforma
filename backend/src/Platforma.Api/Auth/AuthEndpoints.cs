@@ -16,6 +16,7 @@ internal static class AuthEndpoints
         auth.MapPost("/logout", Logout).RequireAuthorization();
         EmailAuthentication.Map(auth);
         ExternalAuthentication.Map(auth);
+        DemoAccess.Map(auth);
     }
 
     private static async Task<IResult> Methods(

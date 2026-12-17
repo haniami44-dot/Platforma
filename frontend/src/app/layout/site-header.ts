@@ -1,5 +1,6 @@
 import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { toUserMessage } from '../core/api/api-error';
 import { EmployersService } from '../core/api/employers.service';
 import { AuthService } from '../core/auth/auth.service';
 
@@ -26,7 +27,9 @@ import { AuthService } from '../core/auth/auth.service';
       </nav>
       <div class="actions">
         @if (!auth.isLoggedIn()) {
-          <a class="btn btn--outline" routerLink="/panel">Dla pracodawcy</a>
+          <button type="button" class="btn btn--outline" (click)="startDemo()" [disabled]="startingDemo()">
+            {{ startingDemo() ? 'Otwieranie…' : 'Wypróbuj demo' }}
+          </button>
         }
         @if (auth.user(); as user) {
           <a class="user" [routerLink]="user.profileType === 'Employer' ? '/panel/profil' : '/profil'"
@@ -42,6 +45,9 @@ import { AuthService } from '../core/auth/auth.service';
     </header>
     @if (logoutFailed()) {
       <p class="logout-error" role="alert">Nie udało się wylogować. Spróbuj ponownie.</p>
+    }
+    @if (demoError()) {
+      <p class="logout-error" role="alert">{{ demoError() }}</p>
     }
   `,
   styles: `
@@ -93,6 +99,8 @@ export class SiteHeader implements OnInit {
 
   protected readonly loggingOut = signal(false);
   protected readonly logoutFailed = signal(false);
+  protected readonly startingDemo = signal(false);
+  protected readonly demoError = signal<string | null>(null);
   private trackedLogoUser: string | null | undefined = undefined;
 
   constructor() {
@@ -101,13 +109,29 @@ export class SiteHeader implements OnInit {
       const id = user?.profileType === 'Employer' ? user.userId : null;
       if (id === this.trackedLogoUser) return;
       this.trackedLogoUser = id;
-      if (id) this.employers.refreshLogo();
+      if (id) this.employers.refreshLogo().subscribe();
       else this.employers.clearLogo();
     });
   }
 
   ngOnInit(): void {
     this.auth.ensureUser().subscribe(); // po odświeżeniu strony przywróć nazwę zalogowanego
+  }
+
+  protected startDemo(): void {
+    this.startingDemo.set(true);
+    this.demoError.set(null);
+    this.auth.startDemo().subscribe({
+      next: (user) => {
+        this.startingDemo.set(false);
+        if (user?.profileType === 'Employer') void this.router.navigateByUrl('/panel');
+        else this.demoError.set('Nie udało się otworzyć konta demonstracyjnego.');
+      },
+      error: (error: unknown) => {
+        this.startingDemo.set(false);
+        this.demoError.set(toUserMessage(error));
+      },
+    });
   }
 
   protected logout(): void {

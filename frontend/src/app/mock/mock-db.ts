@@ -62,6 +62,8 @@ interface MockState {
   taskDetails: Record<string, string>;
   /** Zgłoszenia studentów do ofert pracodawcy (null = jeszcze nie zasiane danymi przykładowymi). */
   employerApplications: MockEmployerApplication[] | null;
+  /** Własna kopia konta demonstracyjnego w tej karcie przeglądarki. */
+  demo: boolean;
 }
 
 /** Zgłoszenie studenta widziane przez pracodawcę (dane przykładowe + efekt oceniania w mocku). */
@@ -92,6 +94,7 @@ const emptyState = (): MockState => ({
   employerOffers: null,
   taskDetails: {},
   employerApplications: null,
+  demo: false,
 });
 
 /**
@@ -127,6 +130,7 @@ function toUser(state: MockState): UserDto | null {
     ...state.user,
     profileType: state.student ? 'Student' : state.employer ? 'Employer' : null,
     profileCompleted: state.employer ? true : !!state.student?.termsAcceptedAt,
+    isDemo: state.demo,
   };
 }
 
@@ -145,6 +149,54 @@ export function getMe(): MockResult {
   };
   save(state);
   return ok(toUser(state));
+}
+
+/** POST /auth/demo: własna kopia firmy w tej karcie. Nie przyjmuje e-maila ani hasła. */
+export function startDemo(): MockResult {
+  const state = load();
+  if (state.student) return fail(409, 'PROFILE_TYPE_CONFLICT', 'To konto ma już profil kandydata.');
+  if (state.employer && !state.demo) return fail(409, 'DEMO_REQUIRES_LOGOUT', 'Wyloguj się, aby otworzyć konto demonstracyjne.');
+  return applyDemo(state);
+}
+
+/** POST /auth/demo/reset: przywraca przykładowe oferty tylko tej kopii. */
+export function resetDemo(): MockResult {
+  const state = load();
+  if (!state.demo || !state.employer) return fail(403, 'FORBIDDEN', 'To konto nie jest demonstracyjne.');
+  return applyDemo(state);
+}
+
+function applyDemo(state: MockState): MockResult {
+  const userId = state.user?.userId ?? uid();
+  const email = `demo-${userId}@demo.jobproof.invalid`;
+  state.demo = true;
+  state.student = null;
+  state.user = {
+    userId,
+    email,
+    firstName: 'Ewa',
+    lastName: 'Demowska',
+    profileType: 'Employer',
+    profileCompleted: true,
+    isDemo: true,
+  };
+  state.employer = {
+    userId,
+    email,
+    companyName: 'Firma DEMO',
+    companyDescription: 'Fikcyjne konto do testów rekrutera. Dane kandydatów są przykładowe.',
+    industry: 'Usługi edukacyjne',
+    recruiterFirstName: 'Ewa',
+    recruiterLastName: 'Demowska',
+    isApproved: true,
+    hasLogo: false,
+  };
+  state.companyLogo = null;
+  state.employerOffers = null;
+  state.taskDetails = {};
+  state.employerApplications = null;
+  save(state);
+  return { status: 204, body: null };
 }
 
 export function getStudent(): MockResult {

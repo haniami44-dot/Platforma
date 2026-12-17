@@ -39,7 +39,8 @@ internal static class ApplicationEndpoints
             FOR UPDATE OF offers
             """).SingleOrDefaultAsync(cancellationToken);
 
-        if (offer?.Status != Offer.Open)
+        if (offer is null || offer.Status != Offer.Open ||
+            await database.Employers.AnyAsync(item => item.UserId == offer.EmployerId && item.IsDemo, cancellationToken))
         {
             return OfferErrors.NotFound();
         }

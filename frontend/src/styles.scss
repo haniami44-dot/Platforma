@@ -51,7 +51,7 @@ body {
   &:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
-a.btn { display: inline-block; text-decoration: none; }
+a.btn, button.btn { display: inline-block; text-decoration: none; }
 
 // Wspólne elementy ekranów szczegółów (oferta, zadanie).
 .panel {

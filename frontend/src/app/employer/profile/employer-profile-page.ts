@@ -68,7 +68,8 @@ import { StateMessage } from '../../shared/state-message';
             @if (companyLogo(); as src) {
               <img class="logo__img" [src]="src" alt="Logo firmy" />
             }
-            <input #logoInput type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" (change)="onLogo(logoInput)" />
+            <input type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" (change)="onLogo($event)" />
+            @if (logoBusy()) { <p class="hint">Zapisywanie logo…</p> }
             @if (hasLogo()) {
               <button type="button" class="btn" (click)="removeLogo()" [disabled]="logoBusy()">Usuń logo</button>
             }
@@ -179,7 +180,7 @@ export class EmployerProfilePage implements OnInit {
         this.recruiterFirstName.set(p.recruiterFirstName);
         this.recruiterLastName.set(p.recruiterLastName);
         this.hasLogo.set(p.hasLogo);
-        if (p.hasLogo) this.api.refreshLogo();
+        if (p.hasLogo) this.api.refreshLogo().subscribe();
         this.loading.set(false);
       },
       error: (err: unknown) => {
@@ -215,7 +216,8 @@ export class EmployerProfilePage implements OnInit {
     return this.errors()[field] ?? this.serverErrors()[field]?.[0] ?? null;
   }
 
-  protected onLogo(input: HTMLInputElement): void {
+  protected onLogo(event: Event): void {
+    const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
@@ -224,20 +226,26 @@ export class EmployerProfilePage implements OnInit {
       this.logoError.set('Plik jest zbyt duży. Maksymalnie 1 MB.');
       return;
     }
-    if (file.type !== 'image/png' && file.type !== 'image/jpeg' && file.type !== 'image/webp') {
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const knownType = file.type === 'image/png' || file.type === 'image/jpeg' || file.type === 'image/jpg' || file.type === 'image/webp';
+    const knownExtension = extension === 'png' || extension === 'jpg' || extension === 'jpeg' || extension === 'webp';
+    if (!knownType && !knownExtension) {
       this.logoError.set('Dozwolone formaty to PNG, JPG i WebP.');
       return;
     }
     this.logoBusy.set(true);
     this.api.uploadLogo(file).subscribe({
       next: () => {
-        this.logoBusy.set(false);
         this.hasLogo.set(true);
-        this.api.refreshLogo();
+        this.api.refreshLogo().subscribe((visible) => {
+          this.logoBusy.set(false);
+          if (!visible) this.logoError.set('Logo zostało wysłane, ale nie udało się go odczytać. Odśwież stronę.');
+        });
       },
       error: (err: unknown) => {
         this.logoBusy.set(false);
-        this.logoError.set(toUserMessage(err));
+        const message = err instanceof HttpErrorResponse && typeof err.error?.message === 'string' ? err.error.message : '';
+        this.logoError.set(message || toUserMessage(err));
       },
     });
   }

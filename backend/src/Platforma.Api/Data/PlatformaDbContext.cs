@@ -32,6 +32,7 @@ public sealed class PlatformaDbContext(DbContextOptions<PlatformaDbContext> opti
         user.ToTable("users");
         user.HasKey(account => account.UserId);
         user.HasIndex(account => account.Email).IsUnique();
+        user.HasIndex(account => account.DemoWorkspaceId);
 
         var student = modelBuilder.Entity<StudentProfile>();
         student.ToTable("students");
@@ -49,6 +50,7 @@ public sealed class PlatformaDbContext(DbContextOptions<PlatformaDbContext> opti
         var employer = modelBuilder.Entity<EmployerProfile>();
         employer.ToTable("employers");
         employer.HasKey(profile => profile.UserId);
+        employer.Property(profile => profile.IsDemo).HasDefaultValue(false);
         user.HasOne(account => account.Employer).WithOne()
             .HasForeignKey<EmployerProfile>(profile => profile.UserId);
 
@@ -73,6 +75,8 @@ public sealed class UserAccount
     public required string LastName { get; set; }
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; set; }
+    /// <summary>Wspólny identyfikator jednej kopii demo. Null oznacza zwykłe konto.</summary>
+    public Guid? DemoWorkspaceId { get; set; }
     public StudentProfile? Student { get; set; }
     public EmployerProfile? Employer { get; set; }
 }

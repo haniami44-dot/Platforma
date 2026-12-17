@@ -34,6 +34,11 @@ internal static class EmailAuthentication
         }
 
         var email = supplied.ToLowerInvariant();
+        if (DemoAccess.IsDemoEmail(email))
+        {
+            return Results.Accepted();
+        }
+
         var userId = UserEndpoints.UserId(context.User);
         var pending = request.Mode == "external" ? await ExternalAuthentication.ReadPending(context) : null;
 
@@ -115,7 +120,7 @@ internal static class EmailAuthentication
             SELECT * FROM email_login_links WHERE "TokenHash" = {tokenHash} AND "BrowserHash" = {browserHash} FOR UPDATE
             """).SingleOrDefaultAsync(cancellationToken);
         var now = DateTime.UtcNow;
-        if (link is null || link.UsedAt is not null || link.ExpiresAt <= now)
+        if (link is null || link.UsedAt is not null || link.ExpiresAt <= now || DemoAccess.IsDemoEmail(link.Email))
         {
             return InvalidLink();
         }

@@ -88,6 +88,7 @@ erDiagram
         string LastName
         datetime CreatedAt
         datetime UpdatedAt
+        uuid DemoWorkspaceId "null dla zwykłego konta; wspólny dla jednej kopii demo"
     }
     EXTERNAL_LOGIN {
         string Provider PK
@@ -125,6 +126,7 @@ erDiagram
         string RecruiterFirstName
         string RecruiterLastName
         boolean IsApproved
+        boolean IsDemo "true: oferty poza publicznym katalogiem"
         datetime CreatedAt
         datetime UpdatedAt
     }

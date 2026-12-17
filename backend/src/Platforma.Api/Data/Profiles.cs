@@ -20,6 +20,8 @@ public sealed class EmployerProfile
     public required string RecruiterFirstName { get; set; }
     public required string RecruiterLastName { get; set; }
     public bool IsApproved { get; set; }
+    /// <summary>Konto demonstracyjne. Jego oferty nie wchodzą do publicznego katalogu.</summary>
+    public bool IsDemo { get; set; }
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; set; }
 }

@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, catchError, map, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   EmployerOfferDto,
@@ -39,17 +39,24 @@ export class EmployersService {
     return this.http.delete<void>(`${this.base}/logo`);
   }
 
-  /** Pobiera logo zalogowanego rekrutera. 404 czyści podgląd. */
-  refreshLogo(): void {
+  /**
+   * Pobiera logo z serwera. Parametr pomija cache przeglądarki po zapisie.
+   * Zwraca false, gdy logo nie ma albo odpowiedź nie jest obrazem.
+   */
+  refreshLogo(): Observable<boolean> {
     const request = ++this.logoRequest;
-    this.http.get(`${this.base}/logo`, { responseType: 'blob' }).subscribe({
-      next: (blob) => {
-        if (request === this.logoRequest) this.replaceLogo(URL.createObjectURL(blob));
-      },
-      error: () => {
+    return this.http.get(`${this.base}/logo`, { responseType: 'blob', params: { v: String(Date.now()) } }).pipe(
+      tap((blob) => {
+        if (request !== this.logoRequest) return;
+        const visible = blob.size > 0 && (blob.type === '' || blob.type.startsWith('image/'));
+        this.replaceLogo(visible ? URL.createObjectURL(blob) : null);
+      }),
+      map((blob) => request === this.logoRequest && blob.size > 0 && (blob.type === '' || blob.type.startsWith('image/'))),
+      catchError(() => {
         if (request === this.logoRequest) this.replaceLogo(null);
-      },
-    });
+        return of(false);
+      }),
+    );
   }
 
   clearLogo(): void {

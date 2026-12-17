@@ -363,6 +363,32 @@ describe('mock-db (zgłoszenia i ocenianie po stronie pracodawcy)', () => {
     expect(db.setNextStage(target.applicationId, { invited: true }).status).toBe(200);
   });
 
+  it('demo: własna firma, a zwykłe konto nie wchodzi w demo bez wylogowania', () => {
+    sessionStorage.clear();
+    expect(db.resetDemo().status).toBe(403);
+    expect(db.startDemo().status).toBe(204);
+    expect(db.getMe().body).toMatchObject({
+      profileType: 'Employer', profileCompleted: true, isDemo: true, firstName: 'Ewa',
+    });
+    expect(db.getEmployer().body).toMatchObject({ companyName: 'Firma DEMO', isApproved: true });
+    expect((db.getEmployerOffers(null).body as { totalCount: number }).totalCount).toBeGreaterThan(0);
+
+    db.putEmployer({ companyName: 'Zmieniona', recruiterFirstName: 'Ewa', recruiterLastName: 'Demowska' });
+    expect(db.resetDemo().status).toBe(204);
+    expect(db.getEmployer().body).toMatchObject({ companyName: 'Firma DEMO' });
+  });
+
+  it('demo: kandydat i zwykły rekruter nie otwierają kopii demo na swoim koncie', () => {
+    sessionStorage.clear();
+    db.getMe();
+    db.putStudent(profile);
+    expect(db.startDemo().status).toBe(409);
+    sessionStorage.clear();
+    db.getMe();
+    db.putEmployer({ companyName: 'Firma', recruiterFirstName: 'Anna', recruiterLastName: 'Nowak' });
+    expect(db.startDemo().body).toMatchObject({ code: 'DEMO_REQUIRES_LOGOUT' });
+  });
+
   it('załącznik: pobranie istniejącego i brak nieistniejącego', () => {
     type Sub = { attachments: { attachmentId: string }[] };
     const withFiles = toReview().find((i) => (db.getSubmission(i.applicationId).body as Sub).attachments.length > 0)!;

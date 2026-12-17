@@ -341,6 +341,11 @@ namespace Platforma.Api.Data.Migrations
                     b.Property<bool>("IsApproved")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsDemo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("RecruiterFirstName")
                         .IsRequired()
                         .HasColumnType("text");
@@ -412,6 +417,9 @@ namespace Platforma.Api.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DemoWorkspaceId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text");
@@ -431,6 +439,8 @@ namespace Platforma.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("UserId");
+
+                    b.HasIndex("DemoWorkspaceId");
 
                     b.HasIndex("Email")
                         .IsUnique();

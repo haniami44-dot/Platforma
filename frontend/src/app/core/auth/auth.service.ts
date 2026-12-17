@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, of, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, catchError, finalize, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { UsersService } from '../api/users.service';
 import { UserDto } from '../models/api.models';
@@ -28,6 +28,7 @@ export class AuthService {
   private readonly base = `${environment.apiUrl}/auth`;
   private inFlight: Observable<UserDto | null> | undefined;
   private loaded = false;
+  private refreshGeneration = 0;
 
   readonly useMock = environment.useMockApi;
   readonly user = signal<UserDto | null>(null);
@@ -60,6 +61,22 @@ export class AuthService {
     return this.http.post<{ returnUrl: string }>(`${this.base}/email/confirm`, { token });
   }
 
+  /** Otwiera własną kopię konta rekrutera i zwykłą sesję. Adresu ani hasła nie ma w przeglądarce. */
+  startDemo(): Observable<UserDto | null> {
+    if (this.useMock) sessionStorage.setItem(MOCK_TOKEN_KEY, MOCK_TOKEN);
+    this.loaded = false;
+    return this.http.post<void>(`${this.base}/demo`, {}).pipe(switchMap(() => {
+      this.refreshGeneration++;
+      this.inFlight = undefined;
+      return this.refreshUser();
+    }));
+  }
+
+  /** Przywraca oferty i zgłoszenia tylko bieżącej kopii demo. */
+  resetDemo(): Observable<void> {
+    return this.http.post<void>(`${this.base}/demo/reset`, {});
+  }
+
   confirmExternalLink(): Observable<{ returnUrl: string }> {
     return this.http.post<{ returnUrl: string }>(`${this.base}/external/link`, {});
   }
@@ -87,16 +104,21 @@ export class AuthService {
       return of(null);
     }
 
+    const generation = this.refreshGeneration;
     return (this.inFlight ??= this.users.me().pipe(
       tap((user) => {
+        if (generation !== this.refreshGeneration) return;
         this.user.set(user);
         this.loaded = true;
       }),
       catchError((error: HttpErrorResponse) => {
+        if (generation !== this.refreshGeneration) return of(null);
         if (error.status === 401) this.clearUser();
         return of(null);
       }),
-      finalize(() => { this.inFlight = undefined; }),
+      finalize(() => {
+        if (generation === this.refreshGeneration) this.inFlight = undefined;
+      }),
       shareReplay(1),
     ));
   }

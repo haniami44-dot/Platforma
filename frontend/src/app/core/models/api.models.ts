@@ -35,6 +35,8 @@ export interface UserDto {
   lastName: string;
   profileType: ProfileType | null;
   profileCompleted: boolean;
+  /** Konto otwarte przyciskiem „Wypróbuj demo”. Każde kliknięcie ma własną kopię danych. */
+  isDemo?: boolean;
 }
 
 export interface StudentProfileDto {

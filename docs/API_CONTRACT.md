@@ -70,6 +70,15 @@ oceny" to aplikacje ze statusem `SubmittedForReview`.
     `POST /api/auth/email/confirm` przyjmuje `token` i zwraca `returnUrl`.
     Link jest jednorazowy, ważny 15 minut i wymaga przeglądarki, która go zamówiła.
 -   `POST /api/auth/logout` unieważnia sesję i zwraca `204`.
+-   `POST /api/auth/demo` nie przyjmuje e-maila ani hasła. Tworzy nową sesję
+    i osobną kopię rekrutera „Firma DEMO” (oferty, zadania, rubryki i
+    fikcyjni kandydaci). Kolejne kliknięcie po wylogowaniu dostaje inną
+    kopię, więc testerzy nie nadpisują sobie ocen. Adresy kończą się na
+    `@demo.jobproof.invalid` i nie działają w logowaniu e-mailem.
+    Zalogowany zwykły użytkownik dostaje `409 DEMO_REQUIRES_LOGOUT`.
+-   `POST /api/auth/demo/reset` przywraca dane tylko bieżącej kopii demo.
+    Wymaga sesji tego konta. Kopie bez ważnej sesji, starsze niż 24 godziny,
+    są usuwane przy kolejnym otwarciu demo. Zwykłe konta nie są ruszane.
 
 ### `GET /api/users/me`
 
@@ -87,10 +96,12 @@ uzupełnianiu profilu (pierwsze `PUT /api/students/me` albo
   "firstName": "Jan",
   "lastName": "Kowalski",
   "profileType": "Student",
-  "profileCompleted": true
+  "profileCompleted": true,
+  "isDemo": false
 }
 ```
 
+-   `isDemo`: `true` tylko dla kopii otwartej przez `POST /api/auth/demo`.
 -   `profileType`: `"Student"`, `"Employer"` albo `null` (nowe konto bez
     profilu).
 -   `profileCompleted`: dla studenta `true`, gdy profil istnieje i
@@ -286,6 +297,8 @@ Uwagi:
 Lista opublikowanych ofert (`status = Open`) dla studentów i
 niezalogowanych. Obsługuje filtrowanie i paginację. Oferty z osiągniętym
 limitem zgłoszeń są zwracane (z `applicationLimitReached: true`).
+Oferty konta demonstracyjnego nie pojawiają się na tej liście, w publicznym
+podglądzie ani jako cel aplikacji kandydata. Właściciel kopii widzi je w panelu.
 
 **Query params**
 

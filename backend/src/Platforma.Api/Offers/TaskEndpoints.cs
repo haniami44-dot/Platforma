@@ -197,7 +197,7 @@ internal static class TaskEndpoints
 
     private static IQueryable<RecruitmentTask> VisibleTasks(Guid? viewerId, PlatformaDbContext database) =>
         database.Tasks.AsNoTracking().Include(task => task.Offer).WithPreview()
-            .Where(item => item.Offer.Status == Offer.Open || item.Offer.EmployerId == viewerId);
+            .Where(item => (item.Offer.Status == Offer.Open && !item.Offer.Employer.IsDemo) || item.Offer.EmployerId == viewerId);
 
     private static Task<RecruitmentTask> LoadPreview(
         Guid taskId, PlatformaDbContext database, CancellationToken cancellationToken) =>

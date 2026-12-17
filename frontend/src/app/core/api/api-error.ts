@@ -14,6 +14,9 @@ const MESSAGES: Record<string, string> = {
   EVALUATION_ALREADY_EXISTS: 'To rozwiązanie zostało już ocenione.',
   INVALID_APPLICATION_STATE: 'Ta operacja nie jest teraz dostępna.',
   PROFILE_TYPE_CONFLICT: 'To konto ma już profil innego typu.',
+  DEMO_REQUIRES_LOGOUT: 'Wyloguj się, aby otworzyć konto demonstracyjne.',
+  DEMO_RESET_BLOCKED: 'Nie udało się przywrócić danych demonstracyjnych.',
+  TOO_MANY_REQUESTS: 'Za dużo prób. Spróbuj ponownie później.',
   FILE_TOO_LARGE: 'Plik jest zbyt duży.',
   UNSUPPORTED_FILE_TYPE: 'Ten format pliku nie jest dozwolony.',
 };

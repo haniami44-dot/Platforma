@@ -45,7 +45,7 @@ internal static class OfferEndpoints
             return OfferErrors.Validation(errors);
         }
 
-        var query = database.Offers.Where(offer => offer.Status == Offer.Open);
+        var query = database.Offers.Where(offer => offer.Status == Offer.Open && !offer.Employer.IsDemo);
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var pattern = OfferQueries.SearchPattern(filter.Search);
@@ -91,7 +91,7 @@ internal static class OfferEndpoints
     {
         var viewerId = await OfferQueries.ViewerId(principal, database, cancellationToken);
         var offer = await database.Offers.WithPreview().Where(item => item.OfferId == offerId &&
-            (item.Status == Offer.Open || item.EmployerId == viewerId)).WithApplicationCounts()
+            ((item.Status == Offer.Open && !item.Employer.IsDemo) || item.EmployerId == viewerId)).WithApplicationCounts()
             .SingleOrDefaultAsync(cancellationToken);
         return offer is null ? OfferErrors.NotFound() : Results.Ok(OfferResponses.Public(offer));
     }

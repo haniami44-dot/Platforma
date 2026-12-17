@@ -18,7 +18,7 @@ internal static class UserEndpoints
         var profileType = account.Student is not null ? "Student" : account.Employer is not null ? "Employer" : null;
         var profileCompleted = account.Student?.TermsAcceptedAt is not null || account.Employer is not null;
         return Results.Ok(new CurrentUser(account.UserId, account.Email, account.FirstName, account.LastName,
-            profileType, profileCompleted));
+            profileType, profileCompleted, account.DemoWorkspaceId is not null));
     }
 
     internal static Guid? UserId(ClaimsPrincipal principal) =>
@@ -31,6 +31,6 @@ internal static class UserEndpoints
 }
 
 internal sealed record CurrentUser(
-    Guid UserId, string Email, string FirstName, string LastName, string? ProfileType, bool ProfileCompleted);
+    Guid UserId, string Email, string FirstName, string LastName, string? ProfileType, bool ProfileCompleted, bool IsDemo);
 
 internal sealed record ApiError(string Code, string Message, object? Details = null);

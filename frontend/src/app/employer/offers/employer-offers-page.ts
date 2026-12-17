@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toUserMessage } from '../../core/api/api-error';
 import { EmployersService } from '../../core/api/employers.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { OfferManagementService } from '../../core/api/offer-management.service';
 import { OfferStatus } from '../../core/models/api.models';
 import { formatDateTime } from '../../shared/labels';
@@ -37,6 +38,16 @@ type StatusFilter = '' | OfferStatus;
           Konto firmy czeka na zatwierdzenie. Publikowanie ofert będzie możliwe po zatwierdzeniu konta.
         </p>
       }
+    }
+
+    @if (auth.user()?.isDemo) {
+      <div class="demo-note">
+        <p>To osobna kopia firmy Firma DEMO. Inni testerzy mają własne oferty i oceny.</p>
+        <button type="button" class="btn btn--outline" (click)="resetDemo()" [disabled]="resetting()">
+          {{ resetting() ? 'Przywracanie…' : 'Przywróć dane demo' }}
+        </button>
+      </div>
+      @if (resetError()) { <p class="action-error" role="alert">{{ resetError() }}</p> }
     }
 
     <h2 class="sr">Moje oferty</h2>
@@ -126,6 +137,12 @@ type StatusFilter = '' | OfferStatus;
     .company { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .notice { margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: #fff3cd; color: #7a5a00; font-size: 14px; }
+    .demo-note {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: #eef4ff; font-size: 14px;
+    }
+    .demo-note p { margin: 0; }
+    .demo-note .btn { padding: 6px 16px; font-size: 13px; }
     .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
     .tab { padding: 7px 16px; border: 2px solid var(--blue); border-radius: 999px; background: #fff; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
     .tab--active { background: var(--blue); color: #fff; font-weight: 600; }
@@ -152,9 +169,12 @@ type StatusFilter = '' | OfferStatus;
 export class EmployerOffersPage {
   private readonly api = inject(EmployersService);
   private readonly offersApi = inject(OfferManagementService);
+  protected readonly auth = inject(AuthService);
 
   protected readonly pending = signal<{ offerId: string; action: 'close' | 'delete' } | null>(null);
   protected readonly busy = signal(false);
+  protected readonly resetting = signal(false);
+  protected readonly resetError = signal('');
   protected readonly actionError = signal('');
   protected readonly actionMessage = signal('');
 
@@ -173,6 +193,22 @@ export class EmployerOffersPage {
   });
   protected readonly errorText = computed(() => toUserMessage(this.offers.error()));
   protected readonly formatDate = formatDateTime;
+
+  protected resetDemo(): void {
+    this.resetting.set(true);
+    this.resetError.set('');
+    this.auth.resetDemo().subscribe({
+      next: () => {
+        this.resetting.set(false);
+        this.offers.reload();
+        this.profile.reload();
+      },
+      error: (error: unknown) => {
+        this.resetting.set(false);
+        this.resetError.set(toUserMessage(error));
+      },
+    });
+  }
 
   protected ask(offerId: string, action: 'close' | 'delete'): void {
     this.actionError.set('');

@@ -17,7 +17,9 @@ internal static class ProfileEndpoints
         employer.MapGet("", GetEmployer);
         employer.MapPut("", PutEmployer);
         employer.MapGet("/logo", GetLogo);
-        employer.MapPut("/logo", PutLogo);
+        // Jak zgłoszenie plików: odczyt formularza ręcznie. Parametr IFormFile włącza
+        // drugą kontrolę antiforgery, która szuka tokenu w treści formularza i odrzuca zapis.
+        employer.MapPut("/logo", PutLogo).Accepts<IFormCollection>("multipart/form-data");
         employer.MapDelete("/logo", DeleteLogo);
     }
 
@@ -165,7 +167,7 @@ internal static class ProfileEndpoints
     }
 
     private static async Task<IResult> PutLogo(
-        IFormFile? file, ClaimsPrincipal principal, PlatformaDbContext database, CancellationToken cancellationToken)
+        HttpRequest request, ClaimsPrincipal principal, PlatformaDbContext database, CancellationToken cancellationToken)
     {
         var employerId = await EmployerId(principal, database, cancellationToken);
         if (employerId is null)
@@ -173,6 +175,28 @@ internal static class ProfileEndpoints
             return NotFound();
         }
 
+        if (!request.HasFormContentType)
+        {
+            return ValidationError(new Dictionary<string, string[]> { ["file"] = ["Wyślij logo jako plik."] });
+        }
+
+        IFormCollection form;
+        try
+        {
+            form = await request.ReadFormAsync(cancellationToken);
+        }
+        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            return Results.Json(
+                new ApiError("FILE_TOO_LARGE", "Logo może mieć najwyżej 1 MB."),
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+        catch (InvalidDataException)
+        {
+            return ValidationError(new Dictionary<string, string[]> { ["file"] = ["Nie udało się odczytać pliku logo."] });
+        }
+
+        var file = form.Files.GetFile("file") ?? (form.Files.Count == 1 ? form.Files[0] : null);
         if (file is null || file.Length == 0)
         {
             return ValidationError(new Dictionary<string, string[]> { ["file"] = ["Wybierz plik logo."] });
