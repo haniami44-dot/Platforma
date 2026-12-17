@@ -9,6 +9,18 @@ internal static class SubmissionFiles
 {
     internal const long MaxRequestBytes = 32 * 1024 * 1024;
 
+    /// <summary>Dozwolone rozszerzenia. Bez plików wykonywalnych. Limity: 3 pliki i 10 MB na plik.</summary>
+    internal static readonly string[] AllowedFormats =
+    [
+        "pdf", "docx", "xlsx", "pptx", "png", "jpg", "zip", "txt",
+        "py", "cs", "java", "js", "ts", "sql", "ipynb", "csv", "md", "json"
+    ];
+
+    private static readonly HashSet<string> BlockedExtensions = new(StringComparer.Ordinal)
+    {
+        "exe", "dll", "bat", "cmd", "com", "scr", "msi", "ps1", "sh", "jar", "bin", "app", "dmg", "apk"
+    };
+
     private static readonly Dictionary<string, string> ContentTypes = new(StringComparer.Ordinal)
     {
         ["pdf"] = "application/pdf",
@@ -18,7 +30,17 @@ internal static class SubmissionFiles
         ["png"] = "image/png",
         ["jpg"] = "image/jpeg",
         ["zip"] = "application/zip",
-        ["txt"] = "text/plain"
+        ["txt"] = "text/plain",
+        ["py"] = "text/plain",
+        ["cs"] = "text/plain",
+        ["java"] = "text/plain",
+        ["js"] = "text/plain",
+        ["ts"] = "text/plain",
+        ["sql"] = "text/plain",
+        ["csv"] = "text/plain",
+        ["md"] = "text/plain",
+        ["json"] = "application/json",
+        ["ipynb"] = "application/json"
     };
 
     public static async Task<(IResult? Error, List<Attachment> Attachments)> Read(
@@ -39,7 +61,8 @@ internal static class SubmissionFiles
             }
 
             var format = Path.GetExtension(name).TrimStart('.').ToLowerInvariant();
-            if (!task.ResponseFormat.Contains(format) || !ContentTypes.TryGetValue(format, out var mediaType) ||
+            if (BlockedExtensions.Contains(format) ||
+                !task.ResponseFormat.Contains(format) || !ContentTypes.TryGetValue(format, out var mediaType) ||
                 !MatchesDeclaredType(file.ContentType, mediaType))
             {
                 return (Unsupported(name), []);
@@ -74,9 +97,17 @@ internal static class SubmissionFiles
     private static bool MatchesDeclaredType(string declaredType, string expectedType)
     {
         var type = declaredType.Split(';', 2)[0].Trim();
-        return type.Length == 0 || type.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase) ||
+        if (type.Length == 0 || type.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase) ||
             type.Equals(expectedType, StringComparison.OrdinalIgnoreCase) ||
-            (expectedType == "application/zip" && type.Equals("application/x-zip-compressed", StringComparison.OrdinalIgnoreCase));
+            (expectedType == "application/zip" && type.Equals("application/x-zip-compressed", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        var textLike = expectedType is "text/plain" or "application/json";
+        return textLike && (type.StartsWith("text/", StringComparison.OrdinalIgnoreCase) ||
+            type.Equals("application/json", StringComparison.OrdinalIgnoreCase) ||
+            type.Equals("application/javascript", StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool MatchesContent(string format, byte[] bytes)
@@ -97,6 +128,7 @@ internal static class SubmissionFiles
             "xlsx" => IsZip(bytes, "xl/workbook.xml"),
             "pptx" => IsZip(bytes, "ppt/presentation.xml"),
             "zip" => IsZip(bytes, requiredEntry: null),
+            "py" or "cs" or "java" or "js" or "ts" or "sql" or "csv" or "md" or "json" or "ipynb" => IsText(bytes),
             _ => false
         };
     }

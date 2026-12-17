@@ -74,11 +74,13 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     // Tworzenie oferty, zadania i rubryki (pracodawca). ?mock=unapproved blokuje tworzenie i publikację.
     const approved = mode !== 'unapproved';
     if (method === 'POST' && path === '/offers') return result(db.createOffer(req.body as never, approved));
-    const ownOfferMatch = /^\/offers\/([^/]+)(?:\/(publish|task))?$/.exec(path);
+    const ownOfferMatch = /^\/offers\/([^/]+)(?:\/(publish|task|close))?$/.exec(path);
     if (ownOfferMatch) {
       const [, offerId, action] = ownOfferMatch;
       if (method === 'PUT' && !action) return result(db.updateOffer(offerId, req.body as never));
+      if (method === 'DELETE' && !action) return result(db.deleteOffer(offerId));
       if (method === 'POST' && action === 'publish') return result(db.publishOffer(offerId, approved));
+      if (method === 'POST' && action === 'close') return result(db.closeOffer(offerId));
       if (method === 'POST' && action === 'task') return result(db.createTask(offerId, req.body as never));
     }
     const taskMatch = /^\/tasks\/([^/]+)(\/rubric)?$/.exec(path);
@@ -98,7 +100,10 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
       if (mode === 'empty') return respond(200, { items: [], page: 1, pageSize: 20, totalCount: 0 });
       const q = req.params;
       return result(
-        db.getEmployerApplications(q.get('offerId'), q.get('status'), Number(q.get('page')) || 1, Number(q.get('pageSize')) || 20),
+        db.getEmployerApplications(
+          q.get('offerId'), q.get('status'), Number(q.get('page')) || 1, Number(q.get('pageSize')) || 20,
+          q.get('sort'), q.get('direction'),
+        ),
       );
     }
     if (method === 'GET' && path === '/employers/me/offers') {

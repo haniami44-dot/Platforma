@@ -1,0 +1,96 @@
+IT
+* Python
+* Java
+* C#
+* C / C++
+* JavaScript / TypeScript
+* Spring Boot
+* .NET
+* Angular
+* React
+* SQL
+* PostgreSQL
+* Testowanie oprogramowania
+* Git
+* GitHub / GitLab
+* Docker
+* Kubernetes
+* Excel
+* Power BI
+* Tableau
+* Numpy
+* Pandas
+* Matplotlib
+* Seaborn
+* Scipy
+* Statsmodels
+* Scikit-learn
+* Tensorflow / Pytorch
+* AI
+* Security
+
+
+Kategoria 2:
+UX / UI:
+* Figma
+* Canva
+* Adobe Photoshop
+* Adobe Illustrator
+* Adobe InDesign
+* Projektowanie
+* Wireframing
+* Prototypowanie
+* User Flow
+* Testowanie użyteczności
+
+
+Kategoria 3:
+Marketing:
+* Marketing internetowy
+* SEO
+* SEM
+* Copywriting
+* Social media
+* Kampanie marketingowe
+* Reklama
+
+
+Kategoria 4:
+Sprzedaż:
+* Negocjacje
+* Prezentacja produktu
+* Obsługa klienta
+* Obsługa reklamacji
+* Komunikacja
+* CRM
+* Salesforce
+* HubSpot
+
+
+Kategoria 5:
+Finanse, księgowość, bankowość:
+* Budżetowanie
+* Fakturacja
+* Rozliczanie kosztów
+* Rachunkowość
+* Podatki
+* Analiza finansowa
+
+
+Kategoria 6:
+Języki obce:
+* Angielski
+* Niemiecki
+* Hiszpański
+* Francuski
+* Włoski
+* Ukraiński
+* Rosyjski
+
+Kategoria 7 (DOMYŚLNE OGÓLNE SKILLE W KRYTERIACH RUBRYKI):
+* Analityczne myślenie
+* Kreatywność
+* Komunikacja pisemna
+* Skrupulatność
+* Prezentowanie wyników
+* Argumentacja

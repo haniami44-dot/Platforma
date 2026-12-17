@@ -7,7 +7,11 @@ export type ApplicationStatus = 'NotStarted' | 'InProgress' | 'SubmittedForRevie
 export type WorkMode = 'Remote' | 'Hybrid' | 'OnSite';
 export type WorkDimension = 'FullTime' | 'PartTime' | 'Internship';
 export type ProfileType = 'Student' | 'Employer';
-export type FileFormat = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'png' | 'jpg' | 'zip' | 'txt';
+export type FileFormat =
+  | 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'png' | 'jpg' | 'zip' | 'txt'
+  | 'py' | 'cs' | 'java' | 'js' | 'ts' | 'sql' | 'ipynb' | 'csv' | 'md' | 'json';
+
+export type ApplicationSort = 'result' | 'appliedAt' | 'duration' | 'status' | 'name';
 
 // ---- Wspólne ----
 export interface PagedResult<T> {
@@ -150,6 +154,8 @@ export interface EmployerApplicationDto {
 export interface EmployerApplicationsQuery {
   offerId?: string;
   status?: ApplicationStatus;
+  sort?: ApplicationSort;
+  direction?: 'asc' | 'desc';
   page?: number;
   pageSize?: number;
 }

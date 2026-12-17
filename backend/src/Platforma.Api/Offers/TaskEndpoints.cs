@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Platforma.Api.Applications;
 using Platforma.Api.Data;
 using Platforma.Api.Users;
 
@@ -7,8 +8,6 @@ namespace Platforma.Api.Offers;
 
 internal static class TaskEndpoints
 {
-    private static readonly string[] FileFormats = ["pdf", "docx", "xlsx", "pptx", "png", "jpg", "zip", "txt"];
-
     public static void Map(WebApplication app)
     {
         app.MapGet("/api/offers/{offerId:guid}/task", GetByOffer);
@@ -209,7 +208,7 @@ internal static class TaskEndpoints
         }
 
         if (request.ResponseFormat is not { Length: > 0 } ||
-            request.ResponseFormat.Any(format => !FileFormats.Contains(format)))
+            request.ResponseFormat.Any(format => !SubmissionFiles.AllowedFormats.Contains(format)))
         {
             errors["responseFormat"] = ["Wybierz co najmniej jeden dozwolony format."];
         }

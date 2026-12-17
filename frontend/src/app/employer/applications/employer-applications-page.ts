@@ -4,8 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 import { toUserMessage } from '../../core/api/api-error';
 import { EmployerReviewService } from '../../core/api/employer-review.service';
 import { EmployersService } from '../../core/api/employers.service';
-import { ApplicationStatus, EmployerApplicationDto } from '../../core/models/api.models';
-import { formatDateTime } from '../../shared/labels';
+import { ApplicationSort, ApplicationStatus, EmployerApplicationDto } from '../../core/models/api.models';
+import { formatDateTime, formatMinutes } from '../../shared/labels';
 import { StateMessage } from '../../shared/state-message';
 
 const PAGE_SIZE = 10;
@@ -14,7 +14,7 @@ type StatusFilter = '' | ApplicationStatus;
 
 /**
  * Lista zgłoszeń studentów do ofert pracodawcy (GET /api/employers/me/applications).
- * Filtry (oferta, status, strona) są w adresie URL: ?offerId=…&status=…&page=…
+ * Filtry i sortowanie są w adresie URL: ?offerId=…&status=…&sort=…&direction=…&page=…
  */
 @Component({
   selector: 'app-employer-applications-page',
@@ -34,6 +34,17 @@ type StatusFilter = '' | ApplicationStatus;
           }
         </select>
       </label>
+      <div class="sort">
+        <label>
+          Sortowanie
+          <select [value]="sortKey()" (change)="setSort($event)" aria-label="Kryterium sortowania">
+            @for (option of sortOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </label>
+        <button type="button" class="btn" (click)="toggleDirection()">{{ directionLabel() }}</button>
+      </div>
       <div class="tabs" role="group" aria-label="Filtr statusu zgłoszenia">
         @for (tab of tabs; track tab.value) {
           <button type="button" class="tab" [class.tab--active]="statusFilter() === tab.value"
@@ -80,6 +91,8 @@ type StatusFilter = '' | ApplicationStatus;
                   </li>
                 }
                 @if (a.percentageResult !== null) { <li>Wynik: <strong>{{ a.percentageResult }}%</strong></li> }
+                @else if (sortKey() === 'result') { <li>Wynik: brak oceny</li> }
+                @if (durationLabel(a); as duration) { <li>Czas wykonania: {{ duration }}</li> }
                 @if (a.status === 'ProcessFinished') {
                   <li><span class="invite" [class.invite--yes]="a.invitedToNextStage">{{ a.invitedToNextStage ? 'Zaproszono na obronę' : 'Bez zaproszenia na obronę' }}</span></li>
                 }
@@ -108,6 +121,8 @@ type StatusFilter = '' | ApplicationStatus;
     .filters { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
     .filters__offer { display: flex; flex-direction: column; gap: 4px; max-width: 420px; font-size: 13px; font-weight: 600; }
     select { padding: 8px 10px; border: 1px solid #c3ccd8; border-radius: 10px; background: #fff; font: inherit; font-weight: 400; }
+    .sort { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+    .sort label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
     .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
     .tab { padding: 7px 16px; border: 2px solid var(--blue); border-radius: 999px; background: #fff; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
     .tab--active { background: var(--blue); color: #fff; font-weight: 600; }
@@ -139,10 +154,20 @@ export class EmployerApplicationsPage {
   private readonly employers = inject(EmployersService);
   private readonly router = inject(Router);
 
-  // Parametry zapytania (withComponentInputBinding): ?offerId=…&status=…&page=…
+  // Parametry zapytania (withComponentInputBinding): ?offerId=…&status=…&sort=…&direction=…&page=…
   readonly offerId = input<string>();
   readonly status = input<string>();
+  readonly sort = input<string>();
+  readonly direction = input<string>();
   readonly page = input<string>();
+
+  protected readonly sortOptions: { value: ApplicationSort; label: string }[] = [
+    { value: 'result', label: 'Wynik oceny' },
+    { value: 'appliedAt', label: 'Data zgłoszenia' },
+    { value: 'duration', label: 'Czas wykonania zadania' },
+    { value: 'status', label: 'Status zgłoszenia' },
+    { value: 'name', label: 'Imię i nazwisko' },
+  ];
 
   protected readonly tabs: { value: StatusFilter; label: string }[] = [
     { value: '', label: 'Wszystkie' },
@@ -157,6 +182,25 @@ export class EmployerApplicationsPage {
     return this.tabs.some((t) => t.value === value) ? (value as StatusFilter) : '';
   });
   protected readonly pageNumber = computed(() => Math.max(1, Math.floor(Number(this.page())) || 1));
+  protected readonly sortKey = computed<ApplicationSort>(() => {
+    const value = this.sort();
+    return this.sortOptions.some((option) => option.value === value) ? (value as ApplicationSort) : 'appliedAt';
+  });
+  protected readonly sortDirection = computed<'asc' | 'desc'>(() => {
+    const value = this.direction();
+    if (value === 'asc' || value === 'desc') return value;
+    return this.sortKey() === 'result' || this.sortKey() === 'appliedAt' ? 'desc' : 'asc';
+  });
+  protected readonly directionLabel = computed(() => {
+    const descending = this.sortDirection() === 'desc';
+    switch (this.sortKey()) {
+      case 'result': return descending ? 'Od najwyższego' : 'Od najniższego';
+      case 'appliedAt': return descending ? 'Od najnowszych' : 'Od najstarszych';
+      case 'duration': return descending ? 'Od najdłuższego' : 'Od najkrótszego';
+      case 'status': return descending ? 'Od końca procesu' : 'Od początku procesu';
+      default: return descending ? 'Z–A' : 'A–Z';
+    }
+  });
   protected readonly hasFilters = computed(() => !!this.offerId() || this.statusFilter() !== '');
 
   protected readonly offers = rxResource({ stream: () => this.employers.offers(undefined, 1, 50) });
@@ -164,12 +208,25 @@ export class EmployerApplicationsPage {
   protected readonly offerOptions = computed(() => (this.offers.value()?.items ?? []).filter((o) => o.status !== 'Draft'));
 
   protected readonly applications = rxResource({
-    params: () => ({ offerId: this.offerId() || undefined, status: this.statusFilter() || undefined, page: this.pageNumber() }),
+    params: () => ({
+      offerId: this.offerId() || undefined,
+      status: this.statusFilter() || undefined,
+      sort: this.sortKey(),
+      direction: this.sortDirection(),
+      page: this.pageNumber(),
+    }),
     stream: ({ params }) => this.review.applications({ ...params, pageSize: PAGE_SIZE }),
   });
   protected readonly errorText = computed(() => toUserMessage(this.applications.error()));
   protected readonly totalPages = computed(() => Math.max(1, Math.ceil((this.applications.value()?.totalCount ?? 0) / PAGE_SIZE)));
   protected readonly formatDate = formatDateTime;
+
+  /** Czas od startu do wysłania. Brak którejś daty nie jest zerem. */
+  protected durationLabel(a: EmployerApplicationDto): string | null {
+    if (!a.startedAt || !a.submittedAt) return null;
+    const minutes = Math.round((Date.parse(a.submittedAt) - Date.parse(a.startedAt)) / 60_000);
+    return formatMinutes(Math.max(0, minutes));
+  }
 
   /** Pracodawca widzi „Do oceny" / „Ocenione" zamiast statusów procesu. */
   protected statusLabel(a: EmployerApplicationDto): string {
@@ -187,6 +244,22 @@ export class EmployerApplicationsPage {
 
   protected setStatus(value: StatusFilter): void {
     this.navigate({ status: value || null, page: null });
+  }
+
+  protected setSort(event: Event): void {
+    const sort = (event.target as HTMLSelectElement).value;
+    this.navigate({ sort: sort === 'appliedAt' ? null : sort, direction: null, page: null });
+  }
+
+  protected toggleDirection(): void {
+    const next = this.sortDirection() === 'desc' ? 'asc' : 'desc';
+    const sort = this.sortKey();
+    const fallback = sort === 'result' || sort === 'appliedAt' ? 'desc' : 'asc';
+    this.navigate({
+      sort: sort === 'appliedAt' ? null : sort,
+      direction: next === fallback ? null : next,
+      page: null,
+    });
   }
 
   protected clearFilters(): void {

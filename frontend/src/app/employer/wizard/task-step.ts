@@ -8,7 +8,10 @@ import { DictionariesService } from '../../core/api/dictionaries.service';
 import { OfferManagementService } from '../../core/api/offer-management.service';
 import { FileFormat, SkillDto, TaskOwnerDto, TaskRequest } from '../../core/models/api.models';
 
-const ALL_FORMATS: FileFormat[] = ['pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'zip', 'txt'];
+const ALL_FORMATS: FileFormat[] = [
+  'pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'zip', 'txt',
+  'py', 'cs', 'java', 'js', 'ts', 'sql', 'ipynb', 'csv', 'md', 'json',
+];
 /** Domyślny limit jednego pliku z kontraktu (10 MB); liczba plików (3) jest stałą platformy. */
 const DEFAULT_MAX_FILE_SIZE = 10_485_760;
 

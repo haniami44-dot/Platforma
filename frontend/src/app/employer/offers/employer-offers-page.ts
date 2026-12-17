@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toUserMessage } from '../../core/api/api-error';
 import { EmployersService } from '../../core/api/employers.service';
+import { OfferManagementService } from '../../core/api/offer-management.service';
 import { OfferStatus } from '../../core/models/api.models';
 import { formatDateTime } from '../../shared/labels';
 import { OfferStatusBadge } from '../../shared/offer-status-badge';
@@ -12,7 +13,7 @@ type StatusFilter = '' | OfferStatus;
 
 /**
  * Panel pracodawcy: lista własnych ofert (GET /api/employers/me/offers) i skrót do profilu firmy.
- * Akcje „Nowa oferta”, „Edytuj” i „Zamknij” są przygotowane jako nieaktywne miejsca na kolejne etapy.
+ * Zamknięcie zostawia zgłoszenia. Usunięcie jest możliwe tylko bez zgłoszeń.
  */
 @Component({
   selector: 'app-employer-offers-page',
@@ -95,10 +96,24 @@ type StatusFilter = '' | OfferStatus;
                 } @else {
                   <button type="button" class="btn" disabled title="Edycja opublikowanych ofert pojawi się później">Edytuj</button>
                 }
-                @if (o.status === 'Open') {
-                  <button type="button" class="btn" disabled title="Dostępne w kolejnym etapie">Zamknij ofertę</button>
+                @if (pending()?.offerId === o.offerId) {
+                  <p class="confirm">{{ pending()!.action === 'close' ? 'Zamknąć ofertę? Nowe zgłoszenia nie będą przyjmowane.' : 'Usunąć ofertę? Tej operacji nie można cofnąć.' }}</p>
+                  <button type="button" class="btn btn--primary" [disabled]="busy()" (click)="confirmAction()">{{ busy() ? 'Zapisywanie…' : 'Tak' }}</button>
+                  <button type="button" class="btn" [disabled]="busy()" (click)="pending.set(null)">Anuluj</button>
+                } @else {
+                  @if (o.status === 'Open') {
+                    <button type="button" class="btn" (click)="ask(o.offerId, 'close')">Zamknij ofertę</button>
+                  }
+                  @if (o.applicationsCount === 0) {
+                    <button type="button" class="btn" (click)="ask(o.offerId, 'delete')">Usuń ofertę</button>
+                  } @else {
+                    <p class="hint">Oferta ma zgłoszenia. Możesz ją zamknąć, ale nie usunąć.</p>
+                  }
                 }
               </div>
+              @if (actionError() === o.offerId) {
+                <p class="action-error" role="alert">{{ actionMessage() }}</p>
+              }
             </li>
           }
         </ul>
@@ -128,11 +143,20 @@ type StatusFilter = '' | OfferStatus;
     .actions { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
     .actions .btn { padding: 6px 16px; font-size: 13px; }
     .actions .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+    .confirm, .hint { margin: 0; font-size: 13px; }
+    .hint { color: var(--muted); }
+    .action-error { margin: 0; color: #9b1c1c; font-size: 13px; }
     @media (max-width: 560px) { .head { flex-direction: column; align-items: flex-start; } }
   `,
 })
 export class EmployerOffersPage {
   private readonly api = inject(EmployersService);
+  private readonly offersApi = inject(OfferManagementService);
+
+  protected readonly pending = signal<{ offerId: string; action: 'close' | 'delete' } | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly actionError = signal('');
+  protected readonly actionMessage = signal('');
 
   protected readonly tabs: { value: StatusFilter; label: string }[] = [
     { value: '', label: 'Wszystkie' },
@@ -149,4 +173,28 @@ export class EmployerOffersPage {
   });
   protected readonly errorText = computed(() => toUserMessage(this.offers.error()));
   protected readonly formatDate = formatDateTime;
+
+  protected ask(offerId: string, action: 'close' | 'delete'): void {
+    this.actionError.set('');
+    this.pending.set({ offerId, action });
+  }
+
+  protected confirmAction(): void {
+    const pending = this.pending();
+    if (!pending) return;
+    this.busy.set(true);
+    this.actionError.set('');
+    const done = () => {
+      this.pending.set(null);
+      this.busy.set(false);
+      this.offers.reload();
+    };
+    const failed = (error: unknown) => {
+      this.busy.set(false);
+      this.actionError.set(pending.offerId);
+      this.actionMessage.set(toUserMessage(error));
+    };
+    if (pending.action === 'close') this.offersApi.closeOffer(pending.offerId).subscribe({ next: done, error: failed });
+    else this.offersApi.deleteOffer(pending.offerId).subscribe({ next: done, error: failed });
+  }
 }

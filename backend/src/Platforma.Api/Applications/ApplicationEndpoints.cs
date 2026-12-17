@@ -81,8 +81,8 @@ internal static class ApplicationEndpoints
     }
 
     private static async Task<IResult> EmployerList(
-        Guid? offerId, string? status, int? page, int? pageSize, ClaimsPrincipal principal,
-        PlatformaDbContext database, CancellationToken cancellationToken)
+        Guid? offerId, string? status, string? sort, string? direction, int? page, int? pageSize,
+        ClaimsPrincipal principal, PlatformaDbContext database, CancellationToken cancellationToken)
     {
         var employerId = await OfferQueries.ViewerId(principal, database, cancellationToken);
         if (employerId is null)
@@ -99,7 +99,88 @@ internal static class ApplicationEndpoints
             .Where(item => item.Task.Offer.EmployerId == employerId &&
                 (offerId == null || item.Task.OfferId == offerId) && (status == null || item.Status == status))
             .WithSummary().Include(item => item.Student).ThenInclude(student => student.Account);
-        return await List(query, page, pageSize, ApplicationResponses.Employer, cancellationToken);
+        if (!TrySort(query, sort, direction, out var ordered, out var sortError))
+        {
+            return sortError!;
+        }
+
+        var errors = OfferErrors.ValidatePage(page, pageSize);
+        if (errors.Count > 0)
+        {
+            return OfferErrors.Validation(errors);
+        }
+
+        return await OfferQueries.Paginate(ordered, page ?? 1, OfferErrors.PageSize(pageSize),
+            ApplicationResponses.Employer, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sortowanie przed paginacją. Brak oceny i brak czasu wykonania nie są traktowane jako 0:
+    /// takie zgłoszenia zawsze lądują na końcu. Ostatni klucz to ApplicationId, żeby strony się nie mieszały.
+    /// </summary>
+    private static bool TrySort(
+        IQueryable<Application> query, string? sort, string? direction,
+        out IOrderedQueryable<Application> ordered, out IResult? error)
+    {
+        var key = string.IsNullOrWhiteSpace(sort) ? "appliedAt" : sort;
+        if (direction is not (null or "asc" or "desc"))
+        {
+            ordered = query.OrderBy(item => item.ApplicationId);
+            error = OfferErrors.Validation(new() { ["direction"] = ["Dozwolone wartości: asc, desc."] });
+            return false;
+        }
+
+        var descending = direction == "desc" || (direction is null && key is "result" or "appliedAt");
+        switch (key)
+        {
+            case "result":
+                ordered = query.OrderBy(item => item.Submission == null || item.Submission.Evaluation == null);
+                ordered = descending
+                    ? ordered.ThenByDescending(item => item.Submission!.Evaluation!.PercentageResult)
+                    : ordered.ThenBy(item => item.Submission!.Evaluation!.PercentageResult);
+                break;
+            case "appliedAt":
+                ordered = descending
+                    ? query.OrderByDescending(item => item.AppliedAt)
+                    : query.OrderBy(item => item.AppliedAt);
+                break;
+            case "duration":
+                ordered = query.OrderBy(item => item.StartedAt == null || item.SubmittedAt == null);
+                ordered = descending
+                    ? ordered.ThenByDescending(item => item.SubmittedAt!.Value - item.StartedAt!.Value)
+                    : ordered.ThenBy(item => item.SubmittedAt!.Value - item.StartedAt!.Value);
+                break;
+            case "status":
+                ordered = descending
+                    ? query.OrderByDescending(item =>
+                        item.Status == Application.NotStarted ? 0 :
+                        item.Status == Application.InProgress ? 1 :
+                        item.Status == Application.SubmittedForReview ? 2 : 3)
+                    : query.OrderBy(item =>
+                        item.Status == Application.NotStarted ? 0 :
+                        item.Status == Application.InProgress ? 1 :
+                        item.Status == Application.SubmittedForReview ? 2 : 3);
+                ordered = ordered.ThenByDescending(item => item.AppliedAt);
+                break;
+            case "name":
+                ordered = descending
+                    ? query.OrderByDescending(item => item.Student.Account.LastName)
+                        .ThenByDescending(item => item.Student.Account.FirstName)
+                    : query.OrderBy(item => item.Student.Account.LastName)
+                        .ThenBy(item => item.Student.Account.FirstName);
+                break;
+            default:
+                ordered = query.OrderBy(item => item.ApplicationId);
+                error = OfferErrors.Validation(new()
+                {
+                    ["sort"] = ["Dozwolone wartości: result, appliedAt, duration, status, name."]
+                });
+                return false;
+        }
+
+        ordered = ordered.ThenBy(item => item.ApplicationId);
+        error = null;
+        return true;
     }
 
     private static async Task<IResult> List(

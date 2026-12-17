@@ -15,16 +15,19 @@ describe('queryOffers (Mock API)', () => {
     expect(queryOffers(new HttpParams().set('workMode', 'Remote')).items.every((o) => o.workMode === 'Remote')).toBe(true);
   });
 
-  it('wymaga wszystkich wskazanych umiejętności', () => {
-    const python = MOCK_SKILLS.find((s) => s.name === 'Python')!.skillId;
+  it('łączy umiejętności operatorem OR, a miasto zostaje AND', () => {
+    const sql = MOCK_SKILLS.find((s) => s.name === 'SQL')!.skillId;
     const docker = MOCK_SKILLS.find((s) => s.name === 'Docker')!.skillId;
-    const r = queryOffers(new HttpParams().set('skillIds', `${python},${docker}`));
-    expect(r.totalCount).toBeGreaterThan(0);
-    for (const o of r.items) {
+    const r = queryOffers(new HttpParams().set('skillIds', `${sql},${docker}`));
+    expect(r.items.some((o) => {
       const ids = o.taskPreview!.skills.map((s) => s.skillId);
-      expect(ids).toContain(python);
-      expect(ids).toContain(docker);
-    }
+      return ids.includes(sql) && !ids.includes(docker);
+    })).toBe(true);
+    expect(r.items.every((o) => o.taskPreview!.skills.some((s) => s.skillId === sql || s.skillId === docker))).toBe(true);
+    const inCity = queryOffers(new HttpParams().set('skillIds', sql).set('city', 'Wrocław'));
+    expect(inCity.totalCount).toBeGreaterThan(0);
+    expect(inCity.items.every((o) => o.city === 'Wrocław')).toBe(true);
+    expect(inCity.items.every((o) => o.taskPreview!.skills.some((s) => s.skillId === sql))).toBe(true);
   });
 
   it('zwraca pustą listę, gdy nic nie pasuje', () => {

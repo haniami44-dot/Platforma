@@ -45,7 +45,7 @@
 | `WorkMode`          | `Remote`, `Hybrid`, `OnSite`                                              |
 | `WorkDimension`     | `FullTime`, `PartTime`, `Internship`                                      |
 | `ProfileType`       | `Student`, `Employer` (lub `null`, gdy użytkownik nie ma jeszcze profilu) |
-| Format pliku        | `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `zip`, `txt`                 |
+| Format pliku        | `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `zip`, `txt`, `py`, `cs`, `java`, `js`, `ts`, `sql`, `ipynb`, `csv`, `md`, `json`. Bez plików wykonywalnych. |
 
 Status `UnderReview` nie występuje w MVP. Zakładka pracodawcy „Do
 oceny" to aplikacje ze statusem `SubmittedForReview`.
@@ -275,7 +275,7 @@ limitem zgłoszeń są zwracane (z `applicationLimitReached: true`).
 -   `workMode` --- `Remote`, `Hybrid`, `OnSite`.
 -   `workDimension` --- `FullTime`, `PartTime`, `Internship`.
 -   `categoryId` --- UUID kategorii.
--   `skillIds` --- lista UUID, np. `skillIds=id1,id2`.
+-   `skillIds` --- lista UUID, np. `skillIds=id1,id2`. Oferta pasuje, gdy ma **którąkolwiek** z tych umiejętności (OR). Pozostałe filtry (`search`, `city`, `workMode`, `workDimension`, `categoryId`) łączą się z tym warunkiem i ze sobą przez AND.
 -   `page`, `pageSize`.
 
 **200** --- `PagedResult<OfferDto>`
@@ -355,6 +355,8 @@ Limit zgłoszeń (`applicationLimit`) jest polem oferty.
 
 **201** --- `OfferDto`.
 
+`title` to nagłówek oferty, `position` to stanowisko. Oba pola zostają w API i w bazie: przechowują różne informacje, a usunięcie `position` skasowałoby istniejące stanowiska, których nie ma w `title`.
+
 ### `PUT /api/offers/{offerId}`
 
 Aktualizuje własną ofertę (te same pola co `POST`). Po pojawieniu się
@@ -362,9 +364,9 @@ aplikacji zmiany wpływające na warunki zadania powinny być ograniczone.
 
 ### `DELETE /api/offers/{offerId}`
 
-Usuwa ofertę tylko wtedy, gdy nie ma aplikacji ani zgłoszeń. W
-pozostałych przypadkach użyj zamknięcia oferty zamiast fizycznego
-usunięcia.
+Usuwa ofertę tylko wtedy, gdy nie ma aplikacji ani zgłoszeń. Gdy
+aplikacje istnieją, odpowiedź to `409 INVALID_APPLICATION_STATE`. Ofertę
+ze zgłoszeniami można zamknąć, ale nie usunąć.
 
 ### `POST /api/offers/{offerId}/publish`
 
@@ -963,7 +965,20 @@ Lista aplikacji do ofert aktualnego pracodawcy
 -   `offerId` --- opcjonalny filtr oferty.
 -   `status` --- opcjonalny status aplikacji. Zakładka „Do oceny" =
     `status=SubmittedForReview`.
+-   `sort` --- `result` (wynik), `appliedAt` (data zgłoszenia, domyślnie),
+    `duration` (czas od startu do wysłania), `status` (grupowanie:
+    `NotStarted`, `InProgress`, `SubmittedForReview`, `ProcessFinished`),
+    `name` (nazwisko, potem imię).
+-   `direction` --- `asc` albo `desc`. Domyślnie `desc` dla `result` i
+    `appliedAt`, `asc` dla pozostałych.
 -   `page`, `pageSize`.
+
+Sortowanie jest po stronie serwera, przed paginacją, i jest stabilne
+(`applicationId` jako ostatni klucz). Zgłoszenie bez oceny nie jest
+traktowane jako 0%: przy `sort=result` nieocenione są zawsze na końcu,
+w obu kierunkach. To samo dotyczy `duration`, gdy brakuje czasu startu
+albo wysłania. Wewnątrz grupy statusu kolejność to data zgłoszenia od
+najnowszych.
 
 **200**
 
@@ -1019,7 +1034,7 @@ zaproszenia do kolejnego etapu.
 |--------------------------------|------------------------------------------------------|
 | Maks. liczba plików            | 3                                                    |
 | Maks. rozmiar jednego pliku    | domyślnie 10 MB (`maxFileSizeBytes` zadania)         |
-| Dozwolone formaty              | `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `zip`, `txt` (w ramach `Task.responseFormat`) |
+| Dozwolone formaty              | `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `zip`, `txt`, `py`, `cs`, `java`, `js`, `ts`, `sql`, `ipynb`, `csv`, `md`, `json` (w ramach `Task.responseFormat`). Bez plików wykonywalnych. |
 | Dodatkowo                      | link (`link`), odpowiedź tekstowa (`description`)    |
 | Wymagane                       | co najmniej jedno z: plik, link, tekst               |
 | Edycja po wysłaniu             | niedozwolona                                         |
@@ -1132,7 +1147,7 @@ Frontend wyświetla własne polskie komunikaty na podstawie `code`;
     adres aplikacji i serwer SMTP. Frontend i API korzystają z jednego
     publicznego adresu. W trybie lokalnym `/api` przekazuje proxy Angulara.
 
-W MVP filtr `skillIds` wymaga wszystkich wskazanych umiejętności.
+Filtr `skillIds` łączy wskazane umiejętności operatorem OR. Pozostałe filtry listy ofert zostają AND.
 `city` i `search` dopasowują fragment tekstu bez rozróżniania wielkości
 liter. Limity tekstu wynoszą 10000 znaków dla odpowiedzi, 2000 dla
 ogólnego feedbacku i 200 dla komentarza do kryterium.

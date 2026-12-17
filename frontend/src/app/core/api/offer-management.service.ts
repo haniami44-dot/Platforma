@@ -34,6 +34,16 @@ export class OfferManagementService {
     return this.http.post<OfferDto>(`${this.api}/offers/${offerId}/publish`, {});
   }
 
+  /** Open -> Closed. Zgłoszenia zostają. */
+  closeOffer(offerId: string): Observable<OfferDto> {
+    return this.http.post<OfferDto>(`${this.api}/offers/${offerId}/close`, {});
+  }
+
+  /** Tylko oferta bez zgłoszeń. Przy zgłoszeniach backend zwraca 409. */
+  deleteOffer(offerId: string): Observable<void> {
+    return this.http.delete<void>(`${this.api}/offers/${offerId}`);
+  }
+
   createTask(offerId: string, request: TaskRequest): Observable<TaskOwnerDto> {
     return this.http.post<TaskOwnerDto>(`${this.api}/offers/${offerId}/task`, request);
   }

@@ -281,7 +281,11 @@ function ownOffers(state: MockState): OfferDto[] {
   return state.employerOffers;
 }
 
-const FORMATS = ['pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'zip', 'txt'];
+const FORMATS = [
+  'pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'zip', 'txt',
+  'py', 'cs', 'java', 'js', 'ts', 'sql', 'ipynb', 'csv', 'md', 'json',
+];
+const BLOCKED_FORMATS = ['exe', 'dll', 'bat', 'cmd', 'com', 'scr', 'msi', 'ps1', 'sh', 'jar', 'bin', 'app'];
 const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
 
 function validateOffer(b: Partial<OfferRequest> | null): Record<string, string[]> {
@@ -309,7 +313,9 @@ function validateTask(b: Partial<TaskRequest> | null): Record<string, string[]> 
   if (!(Number.isInteger(minutes) && (minutes as number) > 0)) d['timeLimitMinutes'] = ['Limit czasu musi być dodatni.'];
   if (b?.deadline != null && Number.isNaN(Date.parse(b.deadline))) d['deadline'] = ['Niepoprawny termin.'];
   const formats = b?.responseFormat;
-  if (!Array.isArray(formats) || formats.length === 0 || formats.some((f) => !FORMATS.includes(f))) {
+  if (Array.isArray(formats) && formats.some((f) => BLOCKED_FORMATS.includes(f))) {
+    d['responseFormat'] = ['Pliki wykonywalne są niedozwolone.'];
+  } else if (!Array.isArray(formats) || formats.length === 0 || formats.some((f) => !FORMATS.includes(f))) {
     d['responseFormat'] = ['Wybierz co najmniej jeden dozwolony format.'];
   }
   const size = b?.maxFileSizeBytes;
@@ -511,6 +517,33 @@ export function publishOffer(offerId: string, approved = true): MockResult {
   return ok(offer);
 }
 
+/** POST /offers/{id}/close: zamyka ofertę. Zgłoszenia zostają. */
+export function closeOffer(offerId: string): MockResult {
+  const state = load();
+  const offer = state.employer ? ownOffers(state).find((o) => o.offerId === offerId) : undefined;
+  if (!offer) return fail(404, 'NOT_FOUND', 'Oferta nie istnieje.');
+  offer.status = 'Closed';
+  save(state);
+  return ok(offer);
+}
+
+/** DELETE /offers/{id}: tylko bez zgłoszeń. */
+export function deleteOffer(offerId: string): MockResult {
+  const state = load();
+  if (!state.employer) return fail(404, 'NOT_FOUND', 'Oferta nie istnieje.');
+  const offers = ownOffers(state);
+  const index = offers.findIndex((o) => o.offerId === offerId);
+  if (index < 0) return fail(404, 'NOT_FOUND', 'Oferta nie istnieje.');
+  const applications = Math.max(
+    offers[index].applicationsCount,
+    employerApps(state).filter((a) => a.offerId === offerId).length,
+  );
+  if (applications > 0) return fail(409, 'INVALID_APPLICATION_STATE', 'Oferta ma już aplikacje. Możesz ją zamknąć.');
+  offers.splice(index, 1);
+  save(state);
+  return ok(null, 204);
+}
+
 // ---- Zgłoszenia studentów i ocenianie (pracodawca) ----
 
 const seedId = (prefix: string, n: number) => `${prefix}0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -665,19 +698,63 @@ function employerApps(state: MockState): MockEmployerApplication[] {
   return state.employerApplications;
 }
 
-/** GET /employers/me/applications: filtry `offerId` i `status`, paginacja, najnowsze zgłoszenia pierwsze. */
+const STATUS_RANK = ['NotStarted', 'InProgress', 'SubmittedForReview', 'ProcessFinished'];
+
+/** Sortowanie przed paginacją. Brak oceny i brak czasu nie są zerem — te zgłoszenia idą na koniec. */
+function compareApplications(a: MockEmployerApplication, b: MockEmployerApplication, sort: string, descending: boolean): number {
+  const id = a.applicationId.localeCompare(b.applicationId);
+  const sign = descending ? -1 : 1;
+  if (sort === 'result') {
+    const left = a.evaluation?.percentageResult ?? null;
+    const right = b.evaluation?.percentageResult ?? null;
+    if (left === null || right === null) return left === right ? id : left === null ? 1 : -1;
+    return left === right ? id : (left - right) * sign;
+  }
+  if (sort === 'duration') {
+    const left = a.startedAt && a.submission?.submittedAt ? Date.parse(a.submission.submittedAt) - Date.parse(a.startedAt) : null;
+    const right = b.startedAt && b.submission?.submittedAt ? Date.parse(b.submission.submittedAt) - Date.parse(b.startedAt) : null;
+    if (left === null || right === null) return left === right ? id : left === null ? 1 : -1;
+    return left === right ? id : (left - right) * sign;
+  }
+  if (sort === 'status') {
+    const byStatus = (STATUS_RANK.indexOf(a.status) - STATUS_RANK.indexOf(b.status)) * sign;
+    if (byStatus !== 0) return byStatus;
+    const byApplied = b.appliedAt.localeCompare(a.appliedAt);
+    return byApplied !== 0 ? byApplied : id;
+  }
+  if (sort === 'name') {
+    const byLast = a.student.lastName.localeCompare(b.student.lastName, 'pl');
+    if (byLast !== 0) return byLast * sign;
+    const byFirst = a.student.firstName.localeCompare(b.student.firstName, 'pl');
+    return byFirst !== 0 ? byFirst * sign : id;
+  }
+  const byApplied = a.appliedAt.localeCompare(b.appliedAt);
+  return byApplied !== 0 ? byApplied * sign : id;
+}
+
+/** GET /employers/me/applications: filtry, sortowanie i paginacja po stronie serwera. */
 export function getEmployerApplications(
   offerId: string | null,
   status: string | null,
   page = 1,
   pageSize = 20,
+  sort: string | null = null,
+  direction: string | null = null,
 ): MockResult {
   const state = load();
   if (!state.employer) return fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
+  const key = sort || 'appliedAt';
+  if (!['result', 'appliedAt', 'duration', 'status', 'name'].includes(key)) {
+    return fail(400, 'VALIDATION_ERROR', 'Niepoprawne sortowanie.', { sort: ['Dozwolone wartości: result, appliedAt, duration, status, name.'] });
+  }
+  if (direction != null && direction !== 'asc' && direction !== 'desc') {
+    return fail(400, 'VALIDATION_ERROR', 'Niepoprawny kierunek.', { direction: ['Dozwolone wartości: asc, desc.'] });
+  }
+  const descending = direction === 'desc' || (direction == null && (key === 'result' || key === 'appliedAt'));
   const offers = ownOffers(state);
   const filtered = employerApps(state)
     .filter((a) => (!offerId || a.offerId === offerId) && (!status || a.status === status))
-    .sort((a, b) => b.appliedAt.localeCompare(a.appliedAt));
+    .sort((a, b) => compareApplications(a, b, key, descending));
   const items: EmployerApplicationDto[] = filtered.slice((page - 1) * pageSize, page * pageSize).map((a) => ({
     applicationId: a.applicationId,
     student: a.student,

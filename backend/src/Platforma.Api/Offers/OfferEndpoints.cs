@@ -78,7 +78,7 @@ internal static class OfferEndpoints
         {
             var ids = skillIds.ToArray();
             query = query.Where(offer => offer.Task != null &&
-                offer.Task.Skills.Count(skill => ids.Contains(skill.SkillId)) == ids.Length);
+                offer.Task.Skills.Any(skill => ids.Contains(skill.SkillId)));
         }
 
         return await OfferQueries.Paginate(query.WithPreview().OrderByDescending(offer => offer.CreatedAt)

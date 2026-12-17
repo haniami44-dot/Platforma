@@ -28,6 +28,8 @@ export class EmployerReviewService {
     let params = new HttpParams();
     if (query.offerId) params = params.set('offerId', query.offerId);
     if (query.status) params = params.set('status', query.status);
+    if (query.sort) params = params.set('sort', query.sort);
+    if (query.direction) params = params.set('direction', query.direction);
     if (query.page) params = params.set('page', query.page);
     if (query.pageSize) params = params.set('pageSize', query.pageSize);
     return this.http.get<PagedResult<EmployerApplicationDto>>(`${this.api}/employers/me/applications`, { params });

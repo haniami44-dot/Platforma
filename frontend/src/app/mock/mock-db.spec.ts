@@ -118,7 +118,8 @@ describe('mock-db (konto, profil, aplikacje)', () => {
       maxFileSizeBytes: 10485760, skillIds: [skillId],
     };
     expect(db.createTask(offerId, { ...taskBody, responseFormat: [] }).status).toBe(400);
-    const task = db.createTask(offerId, taskBody);
+    expect(db.createTask(offerId, { ...taskBody, responseFormat: ['exe' as never] }).status).toBe(400);
+    const task = db.createTask(offerId, { ...taskBody, responseFormat: ['py' as const] });
     expect(task.status).toBe(201);
     expect(db.createTask(offerId, taskBody).status).toBe(409);
     const taskId = (task.body as { taskId: string }).taskId;
@@ -139,6 +140,8 @@ describe('mock-db (konto, profil, aplikacje)', () => {
     expect(db.updateTask(taskId, taskBody).status).toBe(409);
     expect(db.getOwnOffer(offerId)?.status).toBe('Open');
     expect((db.getEmployerOffers('Open').body as { totalCount: number }).totalCount).toBe(4);
+    expect(db.deleteOffer(offerId).status).toBe(204);
+    expect(db.getOwnOffer(offerId)).toBeUndefined();
   });
   it('student nie założy profilu pracodawcy', () => {
     db.getMe();
@@ -228,6 +231,40 @@ describe('mock-db (zgłoszenia i ocenianie po stronie pracodawcy)', () => {
 
     const counts = (db.getEmployerOffers(null).body as { items: { toReviewCount: number }[] }).items.map((o) => o.toReviewCount);
     expect([...counts].sort()).toEqual([0, 0, 0, 1, 3]);
+  });
+
+  it('sortuje przed paginacją; brak oceny nie jest zerem i zostaje na końcu', () => {
+    type Row = Item & { startedAt: string | null; submittedAt: string | null; student: { firstName: string; lastName: string } };
+    const rows = (sort: string, direction: string, page = 1, pageSize = 50) =>
+      db.getEmployerApplications(null, null, page, pageSize, sort, direction).body as { items: Row[]; totalCount: number };
+
+    const byResult = rows('result', 'desc');
+    const scored = byResult.items.filter((item) => item.percentageResult !== null);
+    expect(scored.length).toBeGreaterThan(0);
+    expect(byResult.items.findIndex((item) => item.percentageResult === null)).toBe(scored.length);
+    for (let i = 1; i < scored.length; i++) {
+      expect(scored[i - 1].percentageResult!).toBeGreaterThanOrEqual(scored[i].percentageResult!);
+    }
+
+    const lowestFirst = rows('result', 'asc').items;
+    expect(lowestFirst.at(-1)!.percentageResult).toBeNull();
+    expect(lowestFirst[0].percentageResult!).toBeLessThanOrEqual(lowestFirst[scored.length - 1].percentageResult!);
+
+    const secondPage = rows('result', 'desc', 2, 2);
+    expect(secondPage.totalCount).toBe(byResult.totalCount);
+    expect(secondPage.items.map((item) => item.applicationId)).toEqual(byResult.items.slice(2, 4).map((item) => item.applicationId));
+
+    const byTime = rows('duration', 'asc').items;
+    const withTime = byTime.filter((item) => item.startedAt && item.submittedAt);
+    expect(byTime.slice(0, withTime.length).every((item) => item.startedAt && item.submittedAt)).toBe(true);
+
+    const byName = rows('name', 'asc').items.map((item) => `${item.student.lastName} ${item.student.firstName}`);
+    expect([...byName].sort((a, b) => a.localeCompare(b, 'pl'))).toEqual(byName);
+
+    const offerId = byResult.items[0].offerId;
+    expect(db.deleteOffer(offerId).status).toBe(409);
+    expect(db.closeOffer(offerId).status).toBe(200);
+    expect(db.getOwnOffer(offerId)?.status).toBe('Closed');
   });
 
   it('student bez profilu pracodawcy nie widzi zgłoszeń', () => {

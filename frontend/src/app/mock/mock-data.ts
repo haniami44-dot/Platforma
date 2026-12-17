@@ -205,8 +205,8 @@ export function queryOffers(params: HttpParams, source: OfferDto[] = MOCK_OFFERS
     .filter((o) => !workMode || o.workMode === workMode)
     .filter((o) => !workDimension || o.workDimension === workDimension)
     .filter((o) => !categoryId || o.category?.categoryId === categoryId)
-    // Oferta musi wymagać wszystkich wskazanych umiejętności.
-    .filter((o) => skillIds.every((id) => o.taskPreview?.skills.some((s) => s.skillId === id)))
+    // Umiejętności łączymy OR. Kategoria, miasto, tryb, wymiar i szukanie zostają AND.
+    .filter((o) => skillIds.length === 0 || skillIds.some((id) => o.taskPreview?.skills.some((s) => s.skillId === id)))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return {
