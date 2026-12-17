@@ -5,6 +5,8 @@ export interface CriterionDraft {
   name: string;
   description: string;
   weight: number | null;
+  /** Null: kryterium bez skillu. Nie jest wymagane do zapisu rubryki. */
+  skillId: string | null;
   levels: string[];
 }
 
@@ -26,7 +28,9 @@ export interface RubricValidation {
 
 export const LEVEL_NUMBERS = [0, 1, 2, 3] as const;
 
-export const emptyCriterion = (): CriterionDraft => ({ name: '', description: '', weight: null, levels: ['', '', '', ''] });
+export const emptyCriterion = (): CriterionDraft => ({
+  name: '', description: '', weight: null, skillId: null, levels: ['', '', '', ''],
+});
 
 const filled = (value: string) => value.trim().length > 0;
 
@@ -63,6 +67,7 @@ export function toDrafts(criteria: RubricCriterionPreviewDto[]): CriterionDraft[
       name: c.name,
       description: c.description,
       weight: c.weight,
+      skillId: c.skillId ?? null,
       levels: LEVEL_NUMBERS.map((n) => c.levels.find((l) => l.levelNumber === n)?.description ?? ''),
     }));
 }
@@ -75,6 +80,7 @@ export function toRubricRequest(criteria: CriterionDraft[]): RubricRequest {
       description: c.description.trim(),
       weight: c.weight ?? 0,
       sortOrder: i + 1,
+      skillId: c.skillId,
       levels: LEVEL_NUMBERS.map((n) => ({ levelNumber: n, description: c.levels[n].trim() })),
     })),
   };

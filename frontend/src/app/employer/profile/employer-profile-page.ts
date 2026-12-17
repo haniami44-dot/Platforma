@@ -61,6 +61,21 @@ import { StateMessage } from '../../shared/state-message';
           <textarea name="companyDescription" rows="4" [ngModel]="companyDescription()" (ngModelChange)="edit(companyDescription, $event)"></textarea>
         </label>
 
+        @if (!isNew()) {
+          <section class="logo">
+            <h2>Logo firmy</h2>
+            <p class="hint">PNG, JPG lub WebP, maksymalnie 1 MB. Logo widać przy „Wyloguj”, gdy jesteś zalogowany jako rekruter.</p>
+            @if (companyLogo(); as src) {
+              <img class="logo__img" [src]="src" alt="Logo firmy" />
+            }
+            <input #logoInput type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" (change)="onLogo(logoInput)" />
+            @if (hasLogo()) {
+              <button type="button" class="btn" (click)="removeLogo()" [disabled]="logoBusy()">Usuń logo</button>
+            }
+            @if (logoError(); as message) { <p class="msg msg--err" role="alert">{{ message }}</p> }
+          </section>
+        }
+
         <h2>Rekruter</h2>
         <div class="grid">
           <label class="field">
@@ -103,6 +118,8 @@ import { StateMessage } from '../../shared/state-message';
     .msg { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 13px; }
     .msg--err { background: #fdecec; color: #9b1c1c; }
     .msg--ok { background: #e6f6ec; color: #1d6b3a; }
+    .logo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+    .logo__img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 2px solid var(--blue); }
     .save { align-self: flex-start; padding: 10px 24px; }
     @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
   `,
@@ -131,6 +148,10 @@ export class EmployerProfilePage implements OnInit {
   protected readonly companyDescription = signal('');
   protected readonly recruiterFirstName = signal('');
   protected readonly recruiterLastName = signal('');
+  protected readonly hasLogo = signal(false);
+  protected readonly logoBusy = signal(false);
+  protected readonly logoError = signal<string | null>(null);
+  protected readonly companyLogo = this.api.logoUrl;
 
   protected readonly errors = computed(() => {
     const e: Record<string, string> = {};
@@ -157,6 +178,8 @@ export class EmployerProfilePage implements OnInit {
         this.companyDescription.set(p.companyDescription ?? '');
         this.recruiterFirstName.set(p.recruiterFirstName);
         this.recruiterLastName.set(p.recruiterLastName);
+        this.hasLogo.set(p.hasLogo);
+        if (p.hasLogo) this.api.refreshLogo();
         this.loading.set(false);
       },
       error: (err: unknown) => {
@@ -190,6 +213,49 @@ export class EmployerProfilePage implements OnInit {
   protected fieldError(field: string): string | null {
     if (!this.submitted()) return null;
     return this.errors()[field] ?? this.serverErrors()[field]?.[0] ?? null;
+  }
+
+  protected onLogo(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.logoError.set(null);
+    if (file.size > 1024 * 1024) {
+      this.logoError.set('Plik jest zbyt duży. Maksymalnie 1 MB.');
+      return;
+    }
+    if (file.type !== 'image/png' && file.type !== 'image/jpeg' && file.type !== 'image/webp') {
+      this.logoError.set('Dozwolone formaty to PNG, JPG i WebP.');
+      return;
+    }
+    this.logoBusy.set(true);
+    this.api.uploadLogo(file).subscribe({
+      next: () => {
+        this.logoBusy.set(false);
+        this.hasLogo.set(true);
+        this.api.refreshLogo();
+      },
+      error: (err: unknown) => {
+        this.logoBusy.set(false);
+        this.logoError.set(toUserMessage(err));
+      },
+    });
+  }
+
+  protected removeLogo(): void {
+    this.logoBusy.set(true);
+    this.logoError.set(null);
+    this.api.deleteLogo().subscribe({
+      next: () => {
+        this.logoBusy.set(false);
+        this.hasLogo.set(false);
+        this.api.clearLogo();
+      },
+      error: (err: unknown) => {
+        this.logoBusy.set(false);
+        this.logoError.set(toUserMessage(err));
+      },
+    });
   }
 
   protected save(): void {

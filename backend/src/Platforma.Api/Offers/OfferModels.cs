@@ -80,6 +80,8 @@ internal sealed class RubricCriterion
     public string Description { get; init; } = "";
     public int Weight { get; init; }
     public int SortOrder { get; init; }
+    /// <summary>Null: kryterium liczy się tylko do wyniku ogólnego. Ustawione: dokładnie jeden skill zadania.</summary>
+    public Guid? SkillId { get; init; }
     public List<CriterionLevel> Levels { get; init; } = [];
 }
 

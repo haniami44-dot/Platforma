@@ -72,7 +72,7 @@
             <ol class="levels" start="0">
               @for (level of criterion.levels; track level.levelNumber) {
                 <li>
-                  <span class="levels__no">Poziom {{ level.levelNumber }}</span>
+                  <span class="levels__no">Poziom {{ level.levelNumber }} <app-level-hint [level]="level.levelNumber" /></span>
                   <span>{{ level.description }}</span>
                 </li>
               }

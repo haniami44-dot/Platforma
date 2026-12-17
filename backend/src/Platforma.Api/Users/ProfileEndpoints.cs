@@ -16,6 +16,9 @@ internal static class ProfileEndpoints
         var employer = app.MapGroup("/api/employers/me").RequireAuthorization();
         employer.MapGet("", GetEmployer);
         employer.MapPut("", PutEmployer);
+        employer.MapGet("/logo", GetLogo);
+        employer.MapPut("/logo", PutLogo);
+        employer.MapDelete("/logo", DeleteLogo);
     }
 
     private static async Task<IResult> GetStudent(
@@ -31,7 +34,13 @@ internal static class ProfileEndpoints
     {
         var account = await UserEndpoints.FindAccount(database, UserEndpoints.UserId(principal)!.Value,
             cancellationToken);
-        return account?.Employer is { } profile ? EmployerResponse(account, profile) : NotFound();
+        if (account?.Employer is not { } profile)
+        {
+            return NotFound();
+        }
+
+        var hasLogo = await database.EmployerLogos.AnyAsync(item => item.EmployerId == profile.UserId, cancellationToken);
+        return EmployerResponse(account, profile, hasLogo);
     }
 
     private static async Task<IResult> PutStudent(
@@ -136,7 +145,123 @@ internal static class ProfileEndpoints
         employer.UpdatedAt = now;
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return EmployerResponse(account, employer);
+        var hasLogo = await database.EmployerLogos.AnyAsync(item => item.EmployerId == employer.UserId, cancellationToken);
+        return EmployerResponse(account, employer, hasLogo);
+    }
+
+    private static async Task<IResult> GetLogo(
+        ClaimsPrincipal principal, PlatformaDbContext database, CancellationToken cancellationToken)
+    {
+        var employerId = UserEndpoints.UserId(principal);
+        var logo = employerId is null ? null : await database.EmployerLogos
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.EmployerId == employerId, cancellationToken);
+        if (logo is null)
+        {
+            return NotFound();
+        }
+
+        return Results.File(logo.Bytes, logo.ContentType);
+    }
+
+    private static async Task<IResult> PutLogo(
+        IFormFile? file, ClaimsPrincipal principal, PlatformaDbContext database, CancellationToken cancellationToken)
+    {
+        var employerId = await EmployerId(principal, database, cancellationToken);
+        if (employerId is null)
+        {
+            return NotFound();
+        }
+
+        if (file is null || file.Length == 0)
+        {
+            return ValidationError(new Dictionary<string, string[]> { ["file"] = ["Wybierz plik logo."] });
+        }
+
+        if (file.Length > CompanyLogo.MaxBytes)
+        {
+            return Results.Json(
+                new ApiError("FILE_TOO_LARGE", "Logo może mieć najwyżej 1 MB."),
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        await using var input = file.OpenReadStream();
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await input.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            if (buffer.Length + read > CompanyLogo.MaxBytes)
+            {
+                return Results.Json(
+                    new ApiError("FILE_TOO_LARGE", "Logo może mieć najwyżej 1 MB."),
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        var bytes = buffer.ToArray();
+        var contentType = CompanyLogo.Detect(bytes);
+        if (contentType is null)
+        {
+            return Results.Json(
+                new ApiError("UNSUPPORTED_FILE_TYPE", "Logo musi być plikiem PNG, JPG albo WebP."),
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var existing = await database.EmployerLogos.SingleOrDefaultAsync(
+            item => item.EmployerId == employerId, cancellationToken);
+        if (existing is null)
+        {
+            database.EmployerLogos.Add(new EmployerLogo
+            {
+                EmployerId = employerId.Value,
+                ContentType = contentType,
+                Bytes = bytes,
+                UpdatedAt = DateTime.UtcNow
+            });
+        }
+        else
+        {
+            existing.ContentType = contentType;
+            existing.Bytes = bytes;
+            existing.UpdatedAt = DateTime.UtcNow;
+        }
+
+        await database.SaveChangesAsync(cancellationToken);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> DeleteLogo(
+        ClaimsPrincipal principal, PlatformaDbContext database, CancellationToken cancellationToken)
+    {
+        var employerId = await EmployerId(principal, database, cancellationToken);
+        if (employerId is null)
+        {
+            return NotFound();
+        }
+
+        var logo = await database.EmployerLogos.SingleOrDefaultAsync(
+            item => item.EmployerId == employerId, cancellationToken);
+        if (logo is null)
+        {
+            return NotFound();
+        }
+
+        database.EmployerLogos.Remove(logo);
+        await database.SaveChangesAsync(cancellationToken);
+        return Results.NoContent();
+    }
+
+    private static async Task<Guid?> EmployerId(
+        ClaimsPrincipal principal, PlatformaDbContext database, CancellationToken cancellationToken)
+    {
+        var userId = UserEndpoints.UserId(principal);
+        return userId is null ? null : await database.Employers
+            .Where(profile => profile.UserId == userId)
+            .Select(profile => (Guid?)profile.UserId)
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     // Serialize the two profile creation paths for the same account.
@@ -155,11 +280,11 @@ internal static class ProfileEndpoints
             profile.University, profile.FieldOfStudy, profile.TermsAcceptedAt
         });
 
-    private static IResult EmployerResponse(UserAccount account, EmployerProfile profile) =>
+    private static IResult EmployerResponse(UserAccount account, EmployerProfile profile, bool hasLogo) =>
         Results.Ok(new
         {
             account.UserId, account.Email, profile.CompanyName, profile.CompanyDescription, profile.Industry,
-            profile.RecruiterFirstName, profile.RecruiterLastName, profile.IsApproved
+            profile.RecruiterFirstName, profile.RecruiterLastName, profile.IsApproved, hasLogo
         });
 
     private static IResult NotFound() =>

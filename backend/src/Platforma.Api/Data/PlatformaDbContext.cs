@@ -11,6 +11,7 @@ public sealed class PlatformaDbContext(DbContextOptions<PlatformaDbContext> opti
 
     public DbSet<StudentProfile> Students => Set<StudentProfile>();
     public DbSet<EmployerProfile> Employers => Set<EmployerProfile>();
+    internal DbSet<EmployerLogo> EmployerLogos => Set<EmployerLogo>();
     internal DbSet<Offer> Offers => Set<Offer>();
     internal DbSet<RecruitmentTask> Tasks => Set<RecruitmentTask>();
     internal DbSet<Category> Categories => Set<Category>();
@@ -50,6 +51,13 @@ public sealed class PlatformaDbContext(DbContextOptions<PlatformaDbContext> opti
         employer.HasKey(profile => profile.UserId);
         user.HasOne(account => account.Employer).WithOne()
             .HasForeignKey<EmployerProfile>(profile => profile.UserId);
+
+        var logo = modelBuilder.Entity<EmployerLogo>();
+        logo.ToTable("employer_logos");
+        logo.HasKey(item => item.EmployerId);
+        logo.Property(item => item.Bytes).HasColumnType("bytea");
+        logo.HasOne<EmployerProfile>().WithOne().HasForeignKey<EmployerLogo>(item => item.EmployerId)
+            .OnDelete(DeleteBehavior.Cascade);
         OfferModelConfiguration.Configure(modelBuilder);
         ApplicationModelConfiguration.Configure(modelBuilder);
         AuthModelConfiguration.Configure(modelBuilder);

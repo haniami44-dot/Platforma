@@ -159,7 +159,8 @@ Gdy brak profilu: `404 NOT_FOUND`.
   "industry": "IT",
   "recruiterFirstName": "Anna",
   "recruiterLastName": "Nowak",
-  "isApproved": true
+  "isApproved": true,
+  "hasLogo": false
 }
 ```
 
@@ -186,7 +187,25 @@ odczytu. Nowy profil jest zatwierdzany automatycznie. Aktualizacja profilu
 zachowuje jego dotychczasowy status.
 
 Publikowanie ofert jest dostępne dopiero po zatwierdzeniu konta
-pracodawcy.
+pracodawcy. Pole `hasLogo` mówi, czy zapisane jest logo firmy. Sam
+plik nie jest częścią profilu.
+
+### `GET /api/employers/me/logo`
+
+Zwraca logo zalogowanego rekrutera (`image/png`, `image/jpeg` albo
+`image/webp`). Gdy logo nie ma: `404 NOT_FOUND`.
+
+### `PUT /api/employers/me/logo`
+
+Zapisuje albo podmienia logo. Treść to `multipart/form-data` z jednym
+polem `file`. Dozwolone są tylko PNG, JPG i WebP, najwyżej 1 MB. Typ
+jest sprawdzany po bajtach pliku. Za duży plik: `400 FILE_TOO_LARGE`.
+Inny format: `400 UNSUPPORTED_FILE_TYPE`. Sukces: `204`.
+
+### `DELETE /api/employers/me/logo`
+
+Usuwa logo zalogowanego rekrutera. Sukces: `204`. Gdy logo nie ma:
+`404 NOT_FOUND`.
 
 ## 3. Oferty
 
@@ -258,7 +277,7 @@ Uwagi:
 -   `applicationLimitReached` = `applicationLimit != null` oraz
     `applicationsCount >= applicationLimit` (wylicza backend).
 -   `employer.companyName` pochodzi z profilu pracodawcy. Logo firmy nie
-    jest częścią MVP.
+    jest częścią oferty: rekruter widzi je w swoim profilu i w nagłówku.
 -   `rubricPreview` to widok dla studenta: kryteria, wagi i opisy
     poziomów (bez punktów, wynik wynika ze wzoru z sekcji 9).
 
@@ -371,8 +390,11 @@ ze zgłoszeniami można zamknąć, ale nie usunąć.
 ### `POST /api/offers/{offerId}/publish`
 
 Publikuje ofertę wraz z przypisanym zadaniem (`Draft` → `Open`). Wymaga
-kompletnego zadania, rubryki (sekcja 8) i zatwierdzonego konta
-pracodawcy. Brak moderacji w MVP.
+kompletnego zadania, rubryki (sekcja 8), zatwierdzonego konta
+pracodawcy oraz przypisania każdej wymaganej umiejętności zadania do
+co najmniej jednego kryterium. Brak takiego przypisania:
+`409 INVALID_APPLICATION_STATE` z listą brakujących umiejętności.
+Kryterium bez `skillId` jest dozwolone. Brak moderacji w MVP.
 
 ### `POST /api/offers/{offerId}/close`
 
@@ -770,6 +792,7 @@ aplikacją, a pracodawca pełną konfigurację (z `criterionLevelId`).
       "description": "Czy rozwiązanie spełnia wymagania.",
       "weight": 40,
       "sortOrder": 1,
+      "skillId": null,
       "levels": [
         { "criterionLevelId": "10000000-0000-4000-8000-000000000001", "levelNumber": 0, "description": "Nie spełnia głównych wymagań" },
         { "criterionLevelId": "10000000-0000-4000-8000-000000000002", "levelNumber": 1, "description": "Spełnia część wymagań" },
@@ -799,6 +822,7 @@ Tworzy lub aktualizuje rubrykę przed publikacją zadania.
       "description": "Czy rozwiązanie spełnia wymagania.",
       "weight": 40,
       "sortOrder": 1,
+      "skillId": null,
       "levels": [
         { "levelNumber": 0, "description": "Nie spełnia głównych wymagań" },
         { "levelNumber": 1, "description": "Spełnia część wymagań" },
@@ -812,8 +836,10 @@ Tworzy lub aktualizuje rubrykę przed publikacją zadania.
 
 Walidacja (`400 VALIDATION_ERROR`): co najmniej jedno kryterium; każde
 kryterium ma dokładnie 4 poziomy o numerach 0, 1, 2, 3; suma wag równa
-100. Po opublikowaniu zadania rubryka jest zablokowana, jeśli istnieją
-aplikacje (`409 INVALID_APPLICATION_STATE`).
+100. `skillId` jest opcjonalne: `null` albo jedna umiejętność tego
+zadania. Kilka kryteriów może mieć ten sam `skillId`. Umiejętność spoza
+zadania jest odrzucana. Po opublikowaniu zadania rubryka jest
+zablokowana, jeśli istnieją aplikacje (`409 INVALID_APPLICATION_STATE`).
 
 ## 9. Ocena zgłoszenia
 
@@ -824,6 +850,10 @@ Backend oblicza wynik z poziomów i wag (frontend go nie liczy):
 ```
 wynik % = suma po kryteriach ( waga_i * poziom_i / 3 )
 ```
+
+Kryterium bez `skillId` wchodzi do tego wyniku ogólnego i nie jest
+liczone przy żadnej konkretnej umiejętności. Przypisanie skillu nie
+zmienia wzoru.
 
 gdzie suma wag wynosi 100, a `poziom_i` to wybrany `levelNumber`
 (0--3). Wynik jest zaokrąglany do 2 miejsc po przecinku.

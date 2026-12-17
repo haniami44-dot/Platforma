@@ -299,6 +299,27 @@ namespace Platforma.Api.Data.Migrations
                     b.ToTable("login_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("Platforma.Api.Data.EmployerLogo", b =>
+                {
+                    b.Property<Guid>("EmployerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("EmployerId");
+
+                    b.ToTable("employer_logos", (string)null);
+                });
+
             modelBuilder.Entity("Platforma.Api.Data.EmployerProfile", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -659,6 +680,9 @@ namespace Platforma.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("SkillId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
@@ -669,6 +693,8 @@ namespace Platforma.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("CriterionId");
+
+                    b.HasIndex("SkillId");
 
                     b.HasIndex("TaskId");
 
@@ -1340,6 +1366,15 @@ namespace Platforma.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Platforma.Api.Data.EmployerLogo", b =>
+                {
+                    b.HasOne("Platforma.Api.Data.EmployerProfile", null)
+                        .WithOne()
+                        .HasForeignKey("Platforma.Api.Data.EmployerLogo", "EmployerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Platforma.Api.Data.EmployerProfile", b =>
                 {
                     b.HasOne("Platforma.Api.Data.UserAccount", null)
@@ -1414,6 +1449,11 @@ namespace Platforma.Api.Data.Migrations
 
             modelBuilder.Entity("Platforma.Api.Offers.RubricCriterion", b =>
                 {
+                    b.HasOne("Platforma.Api.Offers.Skill", null)
+                        .WithMany()
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Platforma.Api.Offers.RecruitmentTask", null)
                         .WithMany("Criteria")
                         .HasForeignKey("TaskId")

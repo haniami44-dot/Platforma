@@ -4,6 +4,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { toUserMessage } from '../../core/api/api-error';
 import { EmployerReviewService } from '../../core/api/employer-review.service';
 import { ApplicationDetailDto, RubricCriterionDto } from '../../core/models/api.models';
+import { LevelHint } from '../../shared/level-hint';
 import { StateMessage } from '../../shared/state-message';
 import { previewContribution, previewScore } from './score-preview';
 
@@ -17,7 +18,7 @@ const FEEDBACK_MAX = 2000;
  */
 @Component({
   selector: 'app-evaluation-form',
-  imports: [StateMessage],
+  imports: [StateMessage, LevelHint],
   template: `
     @if (rubric.isLoading()) {
       <app-state-message kind="loading" text="Ładowanie rubryki oceny…" />
@@ -45,7 +46,7 @@ const FEEDBACK_MAX = 2000;
                   <label class="level" [class.level--on]="picked()[c.criterionId] === l.levelNumber">
                     <input type="radio" [name]="'level-' + c.criterionId" [value]="l.levelNumber"
                       [checked]="picked()[c.criterionId] === l.levelNumber" (change)="pick(c.criterionId, l.levelNumber)" />
-                    <strong>{{ l.levelNumber }}</strong>
+                    <strong>{{ l.levelNumber }} <app-level-hint [level]="l.levelNumber" /></strong>
                     <span>{{ l.description }}</span>
                   </label>
                 }

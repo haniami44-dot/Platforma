@@ -58,6 +58,7 @@ erDiagram
     USER o|--o{ EMAIL_LOGIN_LINK : "ma link"
     USER ||--o| STUDENT : "ma profil"
     USER ||--o| EMPLOYER : "ma profil"
+    EMPLOYER ||--o| EMPLOYER_LOGO : "ma logo"
     EMPLOYER ||--o{ OFFER : publikuje
     OFFER ||--|| TASK : zawiera
     CATEGORY ||--o{ SKILL : grupuje
@@ -125,6 +126,12 @@ erDiagram
         string RecruiterLastName
         boolean IsApproved
         datetime CreatedAt
+        datetime UpdatedAt
+    }
+    EMPLOYER_LOGO {
+        uuid EmployerId PK,FK
+        string ContentType
+        bytea Bytes
         datetime UpdatedAt
     }
     OFFER {
@@ -217,6 +224,7 @@ erDiagram
         string Description
         int Weight
         int SortOrder
+        uuid SkillId FK "nullable"
     }
     CRITERION_LEVEL {
         uuid CriterionLevelId PK
@@ -407,6 +415,13 @@ poziomy** o numerach 0, 1, 2, 3 (0 = najniższy, 3 = najwyższy).
 -   Kryteria i poziomy po opublikowaniu zadania powinny być niezmienne,
     jeśli istnieją już aplikacje. Ewentualne zmiany wymagają
     wersjonowania albo blokady edycji.
+-   `SkillId` jest opcjonalne. Gdy jest ustawione, wskazuje skill z
+    listy tego zadania. Kilka kryteriów może wskazywać ten sam skill.
+    Przed publikacją każdy wymagany skill zadania musi być na co
+    najmniej jednym kryterium. Kryterium bez skillu liczy się tylko do
+    wyniku ogólnego.
+-   `EMPLOYER_LOGO` trzyma jeden plik logo na firmę (PNG, JPG albo
+    WebP, najwyżej 1 MB). Usunięcie profilu firmy usuwa logo.
 
 ### EVALUATION i CRITERION_EVALUATION
 

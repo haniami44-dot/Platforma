@@ -19,7 +19,8 @@ internal sealed record TaskPreview(
 internal sealed record SkillSummary(Guid SkillId, string Name);
 
 internal sealed record CriterionResponse(
-    Guid CriterionId, string Name, string Description, int Weight, int SortOrder, IEnumerable<LevelResponse> Levels);
+    Guid CriterionId, string Name, string Description, int Weight, int SortOrder, Guid? SkillId,
+    IEnumerable<LevelResponse> Levels);
 
 internal sealed record LevelResponse(
     int LevelNumber, string Description,
@@ -64,7 +65,7 @@ internal static class OfferResponses
 
     public static IEnumerable<CriterionResponse> Criteria(RecruitmentTask task, bool includeLevelIds) =>
         task.Criteria.OrderBy(item => item.SortOrder).ThenBy(item => item.CriterionId).Select(item =>
-            new CriterionResponse(item.CriterionId, item.Name, item.Description, item.Weight, item.SortOrder,
+            new CriterionResponse(item.CriterionId, item.Name, item.Description, item.Weight, item.SortOrder, item.SkillId,
                 item.Levels.OrderBy(level => level.LevelNumber).Select(level =>
                     new LevelResponse(level.LevelNumber, level.Description,
                         includeLevelIds ? level.CriterionLevelId : null))));

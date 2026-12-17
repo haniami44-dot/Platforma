@@ -148,9 +148,25 @@ internal static class TaskEndpoints
             return OfferErrors.Validation(errors);
         }
 
-        var task = await database.Tasks.Include(item => item.Criteria).SingleAsync(item => item.TaskId == taskId, cancellationToken);
+        var task = await database.Tasks.Include(item => item.Criteria).Include(item => item.Skills)
+            .SingleAsync(item => item.TaskId == taskId, cancellationToken);
+        var allowedSkills = task.Skills.Select(item => item.SkillId).ToHashSet();
+        for (var index = 0; index < request.Criteria!.Length; index++)
+        {
+            var skillId = request.Criteria[index]!.SkillId;
+            if (skillId is { } id && !allowedSkills.Contains(id))
+            {
+                errors[$"criteria[{index}].skillId"] = ["Umiejętność musi należeć do tego zadania."];
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            return OfferErrors.Validation(errors);
+        }
+
         database.RemoveRange(task.Criteria);
-        database.AddRange(request.Criteria!.Select(input =>
+        database.AddRange(request.Criteria.Select(input =>
         {
             var id = Guid.NewGuid();
             return new RubricCriterion
@@ -161,6 +177,7 @@ internal static class TaskEndpoints
                 Description = input.Description?.Trim() ?? "",
                 Weight = input.Weight!.Value,
                 SortOrder = input.SortOrder,
+                SkillId = input.SkillId,
                 Levels = input.Levels!.Select(level => new CriterionLevel
                 {
                     CriterionLevelId = Guid.NewGuid(),
@@ -313,5 +330,6 @@ internal sealed record TaskRequest(
 
 internal sealed record RequiredSkillLevel(Guid SkillId, int? RequiredLevel);
 internal sealed record RubricRequest(CriterionRequest?[]? Criteria);
-internal sealed record CriterionRequest(string? Name, string? Description, int? Weight, int SortOrder, LevelRequest?[]? Levels);
+internal sealed record CriterionRequest(
+    string? Name, string? Description, int? Weight, int SortOrder, LevelRequest?[]? Levels, Guid? SkillId);
 internal sealed record LevelRequest(int? LevelNumber, string? Description);

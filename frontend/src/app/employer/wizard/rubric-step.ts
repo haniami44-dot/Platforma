@@ -1,8 +1,10 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { toUserMessage } from '../../core/api/api-error';
 import { OfferManagementService } from '../../core/api/offer-management.service';
 import { RubricCriterionPreviewDto, TaskOwnerDto } from '../../core/models/api.models';
+import { LevelHint } from '../../shared/level-hint';
 import {
   CriterionDraft,
   LEVEL_NUMBERS,
@@ -19,13 +21,14 @@ import {
  */
 @Component({
   selector: 'app-rubric-step',
-  imports: [FormsModule],
+  imports: [FormsModule, LevelHint],
   template: `
     <form class="panel form" (ngSubmit)="save()" novalidate>
       <h2>Rubryka oceny</h2>
       <p class="lead">
-        Dodaj kryteria oceny z wagami. Każde kryterium ma dokładnie 4 poziomy (0 – najniższy, 3 – najwyższy).
-        Kandydat zobaczy rubrykę przed aplikacją, a Ty wybierzesz jeden poziom na kryterium przy ocenie.
+        Dodaj kryteria oceny z wagami. Każde kryterium ma dokładnie 4 poziomy (0 – najniższy, 3 – najwyższy)
+        i może mieć jedną umiejętność z listy zadania. Kryterium bez umiejętności liczy się tylko do wyniku ogólnego.
+        Przed publikacją każda wymagana umiejętność musi być w co najmniej jednym kryterium.
       </p>
 
       <div class="total" [class.total--ok]="validation().total === 100" [class.total--bad]="validation().total !== 100" role="status">
@@ -53,10 +56,22 @@ import {
             <textarea [name]="'description-' + i" rows="2" [ngModel]="c.description" (ngModelChange)="patch(i, { description: $event })"></textarea>
             @if (error(i)?.description; as e) { <em class="err">{{ e }}</em> }
           </label>
+          <label class="field">
+            <span>Umiejętność</span>
+            <select [name]="'skill-' + i" [ngModel]="c.skillId ?? ''" (ngModelChange)="patch(i, { skillId: $event || null })">
+              <option value="">Bez umiejętności (tylko wynik ogólny)</option>
+              @for (s of task().skills; track s.skillId) {
+                <option [value]="s.skillId">{{ s.name }}</option>
+              }
+            </select>
+            @if (unknownSkill(c.skillId)) {
+              <em class="err">Ta umiejętność nie należy do tego zadania.</em>
+            }
+          </label>
           <div class="levels">
             @for (n of levelNumbers; track n) {
               <label class="field">
-                <span>Poziom {{ n }}{{ n === 0 ? ' (najniższy)' : n === 3 ? ' (najwyższy)' : '' }} *</span>
+                <span>Poziom {{ n }}{{ n === 0 ? ' (najniższy)' : n === 3 ? ' (najwyższy)' : '' }} * <app-level-hint [level]="n" /></span>
                 <textarea [name]="'level-' + i + '-' + n" rows="2" [ngModel]="c.levels[n]" (ngModelChange)="setLevel(i, n, $event)"></textarea>
                 @if (error(i)?.levels?.[n]; as e) { <em class="err">{{ e }}</em> }
               </label>
@@ -69,7 +84,7 @@ import {
       <button type="button" class="btn add" (click)="add()">+ Dodaj kryterium</button>
 
       <div class="suggestions">
-        <p class="hint">Gotowe kryteria ze skilli ogólnych. Nie dodają się same — wybierz te, które pasują do tego zadania.</p>
+        <p class="hint">Gotowe kryteria ze skilli ogólnych. Nie dodają się same i nie dostają umiejętności — po wstawieniu możesz je edytować.</p>
         <div class="suggestion-list">
           @for (name of generalCriteria; track name) {
             <button type="button" class="btn" [disabled]="hasCriterion(name)" (click)="addSuggested(name)">{{ name }}</button>
@@ -138,6 +153,11 @@ export class RubricStep implements OnInit {
     return this.submitted() ? this.validation().criteria[index] : null;
   }
 
+  /** Skill zapisany wcześniej, którego nie ma już na liście zadania. */
+  protected unknownSkill(skillId: string | null): boolean {
+    return !!skillId && !this.task().skills.some((skill) => skill.skillId === skillId);
+  }
+
   protected patch(index: number, change: Partial<CriterionDraft>): void {
     this.criteria.update((list) => list.map((c, i) => (i === index ? { ...c, ...change } : c)));
   }
@@ -163,6 +183,7 @@ export class RubricStep implements OnInit {
       name,
       description: `Ocena umiejętności: ${name}.`,
       weight: null,
+      skillId: null,
       levels: ['Brak realizacji', 'Spełnia część wymagań', 'Spełnia większość wymagań', 'Spełnia wymagania w pełni'],
     };
     this.criteria.update((list) => {
@@ -188,7 +209,11 @@ export class RubricStep implements OnInit {
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        this.formError.set(toUserMessage(err));
+        const details = err instanceof HttpErrorResponse ? err.error?.details : null;
+        const detail = details && typeof details === 'object'
+          ? Object.values(details as Record<string, string[]>).flat()[0]
+          : undefined;
+        this.formError.set(detail || toUserMessage(err));
       },
     });
   }

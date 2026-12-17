@@ -81,6 +81,15 @@ describe('mock-db (konto, profil, aplikacje)', () => {
 
     const saved = db.putEmployer({ companyName: 'Firma', recruiterFirstName: 'Anna', recruiterLastName: 'Nowak' });
     expect(saved.status).toBe(200);
+    expect((saved.body as { hasLogo: boolean }).hasLogo).toBe(false);
+    expect(db.putEmployerLogo(null).status).toBe(400);
+    expect(db.putEmployerLogo({ size: 2_000_000, type: 'image/png' }).status).toBe(400);
+    expect(db.putEmployerLogo({ size: 100, type: 'image/gif' }).status).toBe(400);
+    expect(db.putEmployerLogo({ size: 100, type: 'image/png' }).status).toBe(204);
+    expect((db.getEmployer().body as { hasLogo: boolean }).hasLogo).toBe(true);
+    expect(db.getEmployerLogo().status).toBe(200);
+    expect(db.deleteEmployerLogo().status).toBe(204);
+    expect(db.getEmployerLogo().status).toBe(404);
     expect(db.getMe().body).toMatchObject({ profileType: 'Employer', profileCompleted: true });
     expect(db.putStudent(profile).status).toBe(409);
 
@@ -126,12 +135,18 @@ describe('mock-db (konto, profil, aplikacje)', () => {
     expect((db.getTask(taskId).body as { detailedDescription: string }).detailedDescription).toBe('Pełna treść');
 
     const levels = (p: string) => [0, 1, 2, 3].map((n) => ({ levelNumber: n as 0 | 1 | 2 | 3, description: p + n }));
-    const criterion = (weight: number) => ({ name: 'K', description: 'Opis', weight, sortOrder: 1, levels: levels('p') });
+    const criterion = (weight: number, assignedSkill: string | null = null) => ({
+      name: 'K', description: 'Opis', weight, sortOrder: 1, skillId: assignedSkill, levels: levels('p'),
+    });
     expect(db.putRubric(taskId, { criteria: [criterion(60)] }).status).toBe(400); // suma wag != 100
     expect(db.putRubric(taskId, { criteria: [{ ...criterion(100), levels: levels('p').slice(0, 3) }] }).status).toBe(400);
     expect(db.publishOffer(offerId).status).toBe(400); // nadal bez rubryki
 
     expect(db.putRubric(taskId, { criteria: [criterion(60), criterion(40)] }).status).toBe(200);
+    expect(db.publishOffer(offerId).status).toBe(409);
+    expect(db.putRubric(taskId, { criteria: [criterion(100, '00000000-0000-4000-8000-000000000099')] }).status).toBe(400);
+    expect(db.publishOffer(offerId).status).toBe(409);
+    expect(db.putRubric(taskId, { criteria: [criterion(60, skillId), criterion(40)] }).status).toBe(200);
     expect(db.publishOffer(offerId, false).status).toBe(403);
     expect(db.publishOffer(offerId).status).toBe(200);
 

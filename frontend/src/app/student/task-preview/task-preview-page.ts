@@ -7,6 +7,7 @@ import { ApplicationsService } from '../../core/api/applications.service';
 import { OffersService } from '../../core/api/offers.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ApplicationStatus } from '../../core/models/api.models';
+import { LevelHint } from '../../shared/level-hint';
 import { StateMessage } from '../../shared/state-message';
 import { OffersQuery } from '../offers/offers-query';
 import { formatDateTime, formatFileFormats, formatFileSize, formatMinutes } from '../../shared/labels';
@@ -18,7 +19,7 @@ import { formatDateTime, formatFileFormats, formatFileSize, formatMinutes } from
  */
 @Component({
   selector: 'app-task-preview-page',
-  imports: [NgTemplateOutlet, RouterLink, StateMessage],
+  imports: [NgTemplateOutlet, RouterLink, StateMessage, LevelHint],
   templateUrl: './task-preview-page.html',
   styleUrl: './task-preview-page.scss',
 })

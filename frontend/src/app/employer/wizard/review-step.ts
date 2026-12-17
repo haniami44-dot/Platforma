@@ -79,6 +79,7 @@ import { toDrafts, validateRubric } from './rubric-validation';
             @for (c of task().rubricPreview; track c.criterionId) {
               <li>
                 <strong>{{ c.name }}</strong> <span class="weight">{{ c.weight }}%</span>
+                @if (skillName(c.skillId); as name) { <span class="weight">{{ name }}</span> }
                 <p class="muted">{{ c.description }}</p>
                 <ol start="0">
                   @for (l of c.levels; track l.levelNumber) { <li>{{ l.description }}</li> }
@@ -137,6 +138,11 @@ export class ReviewStep {
   protected readonly formatMinutes = formatMinutes;
   protected readonly formatFormats = formatFileFormats;
 
+  protected skillName(skillId: string | null): string | null {
+    if (!skillId) return null;
+    return this.task().skills.find((skill) => skill.skillId === skillId)?.name ?? null;
+  }
+
   protected readonly publishing = signal(false);
   protected readonly isPublished = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -146,12 +152,21 @@ export class ReviewStep {
     const rubricComplete =
       rubric.criteria.length > 0 &&
       rubric.criteria.every((e) => !e.name && !e.description && !e.weight && e.levels.every((l) => !l));
+    const missingSkills = this.task().skills.filter(
+      (skill) => !this.task().rubricPreview.some((criterion) => criterion.skillId === skill.skillId),
+    );
     return [
       { label: 'Oferta ma komplet danych', ok: true },
       { label: 'Zadanie ma opis, treść, limit czasu, format i próg zaliczenia', ok: true },
       { label: 'Zadanie ma co najmniej jedną wymaganą umiejętność', ok: this.task().skills.length > 0 },
       { label: 'Rubryka ma co najmniej jedno kryterium z nazwą, opisem i 4 opisanymi poziomami', ok: rubricComplete },
       { label: `Suma wag kryteriów wynosi 100% (teraz: ${rubric.total}%)`, ok: rubric.total === 100 },
+      {
+        label: missingSkills.length === 0
+          ? 'Każda wymagana umiejętność jest przypisana do co najmniej jednego kryterium'
+          : `Przypisz umiejętność do kryterium: ${missingSkills.map((skill) => skill.name).join(', ')}`,
+        ok: missingSkills.length === 0,
+      },
       { label: 'Konto firmy jest zatwierdzone', ok: this.approved() },
     ];
   });
@@ -169,7 +184,9 @@ export class ReviewStep {
       error: (err: unknown) => {
         this.publishing.set(false);
         // Przy 400 backend podaje konkretny powód (np. brak rubryki) - pokazujemy go.
-        const reason = err instanceof HttpErrorResponse && err.status === 400 ? (err.error?.message as string | undefined) : undefined;
+        const reason = err instanceof HttpErrorResponse && (err.status === 400 || err.status === 409)
+          ? (err.error?.message as string | undefined)
+          : undefined;
         this.error.set(reason || toUserMessage(err));
       },
     });

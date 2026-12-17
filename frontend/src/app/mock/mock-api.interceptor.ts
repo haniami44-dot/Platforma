@@ -59,7 +59,7 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
   // ---- Endpointy wymagające zalogowania (token Bearer) ----
   const protectedRoute =
     path === '/users/me' || path === '/students/me' || path === '/students/me/skills' ||
-    path === '/employers/me' || path === '/employers/me/offers' || path === '/employers/me/applications' ||
+    path === '/employers/me' || path === '/employers/me/logo' || path === '/employers/me/offers' || path === '/employers/me/applications' ||
     path === '/offers' || /^\/offers\/[^/]+\/(publish|task)$/.test(path) || /^\/tasks\/[^/]+(\/rubric)?$/.test(path) ||
     path === '/applications/me' ||
     path.startsWith('/applications/') || path.startsWith('/submissions/') ||
@@ -94,6 +94,20 @@ export const mockApiInterceptor: HttpInterceptorFn = (req, next) => {
     // ?mock=unapproved: konto pracodawcy czeka na zatwierdzenie (isApproved: false).
     const approval = (r: db.MockResult): db.MockResult =>
       mode === 'unapproved' && r.status === 200 ? { ...r, body: { ...(r.body as object), isApproved: false } } : r;
+    if (method === 'GET' && path === '/employers/me/logo') {
+      const logo = db.getEmployerLogo();
+      if (logo.status !== 200 || typeof logo.body !== 'string') return result(logo);
+      const [meta, encoded] = logo.body.split(',');
+      const mime = /:(.*?);/.exec(meta)?.[1] ?? 'image/png';
+      const binary = atob(encoded);
+      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      return respond(200, new Blob([bytes], { type: mime }));
+    }
+    if (method === 'PUT' && path === '/employers/me/logo') {
+      const file = req.body instanceof FormData ? req.body.get('file') : null;
+      return result(db.putEmployerLogo(file instanceof File ? file : null));
+    }
+    if (method === 'DELETE' && path === '/employers/me/logo') return result(db.deleteEmployerLogo());
     if (method === 'GET' && path === '/employers/me') return result(approval(db.getEmployer()));
     if (method === 'PUT' && path === '/employers/me') return result(approval(db.putEmployer(req.body as never)));
     if (method === 'GET' && path === '/employers/me/applications') {

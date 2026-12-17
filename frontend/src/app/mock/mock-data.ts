@@ -148,6 +148,7 @@ function rubric(offerNo: number): RubricCriterionPreviewDto[] {
     description,
     weight,
     sortOrder: i + 1,
+    skillId: null,
     levels: [
       { levelNumber: 0, description: 'Brak realizacji' },
       { levelNumber: 1, description: 'Spełnia część wymagań' },

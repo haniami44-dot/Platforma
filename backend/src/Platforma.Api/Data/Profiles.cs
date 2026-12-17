@@ -24,6 +24,15 @@ public sealed class EmployerProfile
     public DateTime UpdatedAt { get; set; }
 }
 
+/// <summary>Logo firmy trzymane osobno, żeby odczyt profilu nie pobierał pliku.</summary>
+internal sealed class EmployerLogo
+{
+    public Guid EmployerId { get; init; }
+    public required string ContentType { get; set; }
+    public required byte[] Bytes { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
 internal sealed class StudentSkill
 {
     public Guid StudentId { get; init; }

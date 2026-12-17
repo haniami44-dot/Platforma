@@ -4,6 +4,7 @@ const criterion = (weight: number, over: Partial<CriterionDraft> = {}): Criterio
   name: 'Poprawność',
   description: 'Czy działa.',
   weight,
+  skillId: null,
   levels: ['brak', 'część', 'większość', 'całość'],
   ...over,
 });

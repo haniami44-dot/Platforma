@@ -247,10 +247,27 @@ internal static class OfferEndpoints
 
             var task = await database.Tasks.AsNoTracking().WithPreview()
                 .SingleOrDefaultAsync(item => item.OfferId == offerId, cancellationToken);
-            if (task is null || task.Criteria.Sum(item => item.Weight) != 100 ||
+            if (task is null || task.Skills.Count == 0 || task.Criteria.Sum(item => item.Weight) != 100 ||
                 task.Criteria.Any(item => item.Levels.Count != 4))
             {
                 return OfferErrors.InvalidState("Przed publikacją uzupełnij zadanie i jego rubrykę.");
+            }
+
+            var taskSkills = task.Skills.Select(item => item.SkillId).ToHashSet();
+            if (task.Criteria.Any(item => item.SkillId is { } skillId && !taskSkills.Contains(skillId)))
+            {
+                return OfferErrors.InvalidState("Kryterium ma przypisaną umiejętność spoza zadania.");
+            }
+
+            var missing = task.Skills
+                .Where(item => task.Criteria.All(criterion => criterion.SkillId != item.SkillId))
+                .Select(item => item.Skill.Name)
+                .Order()
+                .ToArray();
+            if (missing.Length > 0)
+            {
+                return OfferErrors.InvalidState(
+                    "Przypisz każdą wymaganą umiejętność do co najmniej jednego kryterium: " + string.Join(", ", missing) + ".");
             }
         }
 

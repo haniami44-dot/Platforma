@@ -55,6 +55,8 @@ interface MockState {
   declaredSkills: { skillId: string; declaredLevel: SkillLevel }[];
   /** Profil firmy (konto pracodawcy). Student i pracodawca wzajemnie się wykluczają. */
   employer: EmployerProfileDto | null;
+  /** Data URL logo firmy. Osobno od profilu, tak jak plik po stronie API. */
+  companyLogo: string | null;
   /** Oferty pracodawcy (null = jeszcze nie zasiane danymi przykładowymi) i szczegółowe treści zadań. */
   employerOffers: OfferDto[] | null;
   taskDetails: Record<string, string>;
@@ -86,6 +88,7 @@ const emptyState = (): MockState => ({
   evaluations: {},
   declaredSkills: [],
   employer: null,
+  companyLogo: null,
   employerOffers: null,
   taskDetails: {},
   employerApplications: null,
@@ -220,8 +223,8 @@ export function putStudent(body: Partial<StudentProfileRequest> | null): MockRes
 // ---- Pracodawca ----
 
 export function getEmployer(): MockResult {
-  const { employer } = load();
-  return employer ? ok(employer) : fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
+  const state = load();
+  return state.employer ? ok(employerView(state)) : fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
 }
 
 /** PUT /employers/me: wymagane nazwa firmy oraz imię i nazwisko rekrutera; `isApproved` tylko do odczytu. */
@@ -245,9 +248,47 @@ export function putEmployer(body: Partial<EmployerProfileRequest> | null): MockR
     recruiterLastName: body!.recruiterLastName!.trim(),
     // W MVP backend zatwierdza konta ręcznie; w mocku konto jest zatwierdzone.
     isApproved: state.employer?.isApproved ?? true,
+    hasLogo: !!state.companyLogo,
   };
   save(state);
-  return ok(state.employer);
+  return ok(employerView(state));
+}
+
+const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+function employerView(state: MockState): EmployerProfileDto {
+  return { ...state.employer!, hasLogo: !!state.companyLogo };
+}
+
+/** PUT /employers/me/logo: PNG, JPG lub WebP do 1 MB. Treść pliku sprawdza backend; mock sprawdza typ i rozmiar. */
+export function putEmployerLogo(file: { size: number; type: string } | null): MockResult {
+  const state = load();
+  if (!state.employer) return fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
+  if (!file || file.size <= 0) return fail(400, 'VALIDATION_ERROR', 'Wybierz plik logo.', { file: ['Wybierz plik logo.'] });
+  if (file.size > 1024 * 1024) return fail(400, 'FILE_TOO_LARGE', 'Logo może mieć najwyżej 1 MB.');
+  if (file.type !== 'image/png' && file.type !== 'image/jpeg' && file.type !== 'image/webp') {
+    return fail(400, 'UNSUPPORTED_FILE_TYPE', 'Logo musi być plikiem PNG, JPG albo WebP.');
+  }
+  state.companyLogo = TINY_PNG;
+  state.employer = { ...state.employer, hasLogo: true };
+  save(state);
+  return { status: 204, body: null };
+}
+
+export function getEmployerLogo(): MockResult {
+  const state = load();
+  if (!state.employer || !state.companyLogo) return fail(404, 'NOT_FOUND', 'Brak logo firmy.');
+  return ok(state.companyLogo);
+}
+
+export function deleteEmployerLogo(): MockResult {
+  const state = load();
+  if (!state.employer) return fail(404, 'NOT_FOUND', 'Brak profilu pracodawcy.');
+  if (!state.companyLogo) return fail(404, 'NOT_FOUND', 'Brak logo firmy.');
+  state.companyLogo = null;
+  state.employer = { ...state.employer, hasLogo: false };
+  save(state);
+  return { status: 204, body: null };
 }
 
 /** GET /employers/me/offers: oferty pracodawcy we wszystkich statusach (filtr `status`, paginacja). */
@@ -340,6 +381,17 @@ function rubricProblem(criteria: RubricCriterionRequest[] | RubricCriterionPrevi
   }
   if (criteria.reduce((sum, c) => sum + c.weight, 0) !== 100) return 'Suma wag kryteriów musi wynosić 100.';
   return null;
+}
+
+/** Publikacja: każdy skill zadania jest na co najmniej jednym kryterium. Null nie pokrywa żadnego skillu. */
+function skillCoverage(task: TaskPreviewDto): string | null {
+  if (task.rubricPreview.some((criterion) => criterion.skillId && !task.skills.some((skill) => skill.skillId === criterion.skillId))) {
+    return 'Kryterium ma przypisaną umiejętność spoza zadania.';
+  }
+  const missing = task.skills.filter((skill) => !task.rubricPreview.some((criterion) => criterion.skillId === skill.skillId));
+  return missing.length === 0
+    ? null
+    : `Przypisz każdą wymaganą umiejętność do co najmniej jednego kryterium: ${missing.map((skill) => skill.name).join(', ')}.`;
 }
 
 function findTask(state: MockState, taskId: string): { offer: OfferDto; task: TaskPreviewDto } | undefined {
@@ -485,6 +537,13 @@ export function putRubric(taskId: string, body: Partial<RubricRequest> | null): 
   if (found.offer.status !== 'Draft') return fail(409, 'INVALID_APPLICATION_STATE', 'Rubryki opublikowanej oferty nie można edytować.');
   const problem = rubricProblem(body?.criteria);
   if (problem) return fail(400, 'VALIDATION_ERROR', problem, { criteria: [problem] });
+  for (const [index, criterion] of body!.criteria!.entries()) {
+    if (criterion.skillId && !found.task.skills.some((skill) => skill.skillId === criterion.skillId)) {
+      return fail(400, 'VALIDATION_ERROR', 'Umiejętność musi należeć do tego zadania.', {
+        [`criteria[${index}].skillId`]: ['Umiejętność musi należeć do tego zadania.'],
+      });
+    }
+  }
 
   found.task.rubricPreview = body!.criteria!.map((c, i) => ({
     criterionId: uid(),
@@ -492,6 +551,7 @@ export function putRubric(taskId: string, body: Partial<RubricRequest> | null): 
     description: c.description.trim(),
     weight: c.weight,
     sortOrder: i + 1,
+    skillId: c.skillId ?? null,
     levels: [...c.levels].sort((a, b) => a.levelNumber - b.levelNumber).map((l) => ({ levelNumber: l.levelNumber, description: l.description.trim() })),
   }));
   save(state);
@@ -506,12 +566,15 @@ export function publishOffer(offerId: string, approved = true): MockResult {
   const offer = ownOffers(state).find((o) => o.offerId === offerId);
   if (!offer) return fail(404, 'NOT_FOUND', 'Oferta nie istnieje.');
   if (offer.status !== 'Draft') return fail(409, 'INVALID_APPLICATION_STATE', 'Ta oferta nie jest szkicem.');
-  const problem = !offer.taskPreview
+  const task = offer.taskPreview;
+  const problem = !task
     ? 'Oferta musi mieć zadanie.'
-    : offer.taskPreview.skills.length === 0
+    : task.skills.length === 0
       ? 'Zadanie musi mieć co najmniej jedną umiejętność.'
-      : rubricProblem(offer.taskPreview.rubricPreview);
-  if (problem) return fail(400, 'VALIDATION_ERROR', problem, { offer: [problem] });
+      : rubricProblem(task.rubricPreview);
+  if (problem || !task) return fail(400, 'VALIDATION_ERROR', problem ?? 'Oferta musi mieć zadanie.', { offer: [problem ?? 'Oferta musi mieć zadanie.'] });
+  const coverage = skillCoverage(task);
+  if (coverage) return fail(409, 'INVALID_APPLICATION_STATE', coverage);
   offer.status = 'Open';
   save(state);
   return ok(offer);

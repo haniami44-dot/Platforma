@@ -66,6 +66,8 @@ export interface EmployerProfileDto {
   recruiterLastName: string;
   /** Tylko do odczytu; w MVP backend ustawia je ręcznie. Publikowanie ofert wymaga `true`. */
   isApproved: boolean;
+  /** Czy zapisane jest logo firmy. Sam plik jest pod GET /api/employers/me/logo. */
+  hasLogo: boolean;
 }
 
 export interface EmployerProfileRequest {
@@ -126,6 +128,8 @@ export interface RubricCriterionRequest {
   description: string;
   weight: number;
   sortOrder: number;
+  /** Null: kryterium liczy się tylko do wyniku ogólnego. */
+  skillId: string | null;
   levels: RubricLevelPreviewDto[];
 }
 
@@ -171,6 +175,7 @@ export interface RubricCriterionDto {
   description: string;
   weight: number;
   sortOrder: number;
+  skillId: string | null;
   levels: RubricLevelDto[];
 }
 
@@ -238,6 +243,7 @@ export interface RubricCriterionPreviewDto {
   description: string;
   weight: number;
   sortOrder: number;
+  skillId: string | null;
   levels: RubricLevelPreviewDto[];
 }
 

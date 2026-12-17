@@ -66,6 +66,8 @@ internal static class OfferModelConfiguration
             """));
         criterion.HasKey(item => item.CriterionId);
         criterion.HasOne<RecruitmentTask>().WithMany(item => item.Criteria).HasForeignKey(item => item.TaskId);
+        criterion.HasOne<Skill>().WithMany().HasForeignKey(item => item.SkillId).IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
 
         var level = model.Entity<CriterionLevel>();
         level.ToTable("criterion_levels", table => table.HasCheckConstraint("CK_criterion_levels_LevelNumber", """

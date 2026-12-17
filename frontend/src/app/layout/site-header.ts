@@ -1,5 +1,6 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { EmployersService } from '../core/api/employers.service';
 import { AuthService } from '../core/auth/auth.service';
 
 /** Nagłówek wg ekran_startowy.png. Panel pracodawcy pojawi się w późniejszym etapie. */
@@ -30,6 +31,9 @@ import { AuthService } from '../core/auth/auth.service';
         @if (auth.user(); as user) {
           <a class="user" [routerLink]="user.profileType === 'Employer' ? '/panel/profil' : '/profil'"
             title="{{ user.profileType === 'Employer' ? 'Profil firmy' : 'Mój profil' }} ({{ user.email }})">{{ (user.firstName + ' ' + user.lastName).trim() || user.email }}</a>
+          @if (companyLogo(); as src) {
+            <img class="company-logo" [src]="src" alt="Logo firmy" />
+          }
           <button type="button" class="btn btn--primary" (click)="logout()" [disabled]="loggingOut()">Wyloguj</button>
         } @else {
           <a class="btn btn--primary" routerLink="/logowanie" [queryParams]="{ returnUrl: router.url }">Zaloguj się</a>
@@ -73,6 +77,7 @@ import { AuthService } from '../core/auth/auth.service';
       gap: 12px;
     }
     .user { font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; }
+    .company-logo { width: 36px; height: 36px; object-fit: cover; border-radius: 8px; border: 2px solid var(--blue); }
     .logout-error { color: #9b1c1c; max-width: 1052px; margin: 0 auto; padding: 0 24px; }
     .user:hover { text-decoration: underline; }
     @media (max-width: 560px) {
@@ -82,10 +87,24 @@ import { AuthService } from '../core/auth/auth.service';
 })
 export class SiteHeader implements OnInit {
   protected readonly auth = inject(AuthService);
+  protected readonly employers = inject(EmployersService);
   protected readonly router = inject(Router);
+  protected readonly companyLogo = this.employers.logoUrl;
 
   protected readonly loggingOut = signal(false);
   protected readonly logoutFailed = signal(false);
+  private trackedLogoUser: string | null | undefined = undefined;
+
+  constructor() {
+    effect(() => {
+      const user = this.auth.user();
+      const id = user?.profileType === 'Employer' ? user.userId : null;
+      if (id === this.trackedLogoUser) return;
+      this.trackedLogoUser = id;
+      if (id) this.employers.refreshLogo();
+      else this.employers.clearLogo();
+    });
+  }
 
   ngOnInit(): void {
     this.auth.ensureUser().subscribe(); // po odświeżeniu strony przywróć nazwę zalogowanego

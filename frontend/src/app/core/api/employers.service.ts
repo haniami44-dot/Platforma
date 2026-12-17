@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
@@ -15,6 +15,9 @@ import {
 export class EmployersService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiUrl}/employers/me`;
+  /** Adres obiektowy aktualnego logo, albo null gdy go nie ma. */
+  readonly logoUrl = signal<string | null>(null);
+  private logoRequest = 0;
 
   /** 404 NOT_FOUND, gdy pracodawca nie ma jeszcze profilu firmy. */
   profile(): Observable<EmployerProfileDto> {
@@ -24,6 +27,40 @@ export class EmployersService {
   /** Tworzy lub aktualizuje profil (pierwsze wywołanie ustawia typ profilu na Employer). */
   saveProfile(request: EmployerProfileRequest): Observable<EmployerProfileDto> {
     return this.http.put<EmployerProfileDto>(this.base, request);
+  }
+
+  uploadLogo(file: File): Observable<void> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.put<void>(`${this.base}/logo`, body);
+  }
+
+  deleteLogo(): Observable<void> {
+    return this.http.delete<void>(`${this.base}/logo`);
+  }
+
+  /** Pobiera logo zalogowanego rekrutera. 404 czyści podgląd. */
+  refreshLogo(): void {
+    const request = ++this.logoRequest;
+    this.http.get(`${this.base}/logo`, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        if (request === this.logoRequest) this.replaceLogo(URL.createObjectURL(blob));
+      },
+      error: () => {
+        if (request === this.logoRequest) this.replaceLogo(null);
+      },
+    });
+  }
+
+  clearLogo(): void {
+    this.logoRequest++;
+    this.replaceLogo(null);
+  }
+
+  private replaceLogo(url: string | null): void {
+    const previous = this.logoUrl();
+    if (previous) URL.revokeObjectURL(previous);
+    this.logoUrl.set(url);
   }
 
   offers(status?: OfferStatus, page = 1, pageSize = 20): Observable<PagedResult<EmployerOfferDto>> {
