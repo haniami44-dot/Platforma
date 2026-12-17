@@ -68,7 +68,7 @@ const FEEDBACK_MAX = 2000;
           }
 
           <label class="field">
-            Ogólny feedback dla studenta (opcjonalnie)
+            Ogólny feedback dla kandydata (opcjonalnie)
             <textarea rows="4" [maxLength]="feedbackMax" [value]="feedback()" (input)="setFeedback($event)"></textarea>
             <small>{{ feedback().length }}/{{ feedbackMax }}</small>
           </label>

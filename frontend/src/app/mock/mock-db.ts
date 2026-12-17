@@ -146,7 +146,7 @@ export function getMe(): MockResult {
 
 export function getStudent(): MockResult {
   const { student } = load();
-  return student ? ok(student) : fail(404, 'NOT_FOUND', 'Brak profilu studenta.');
+  return student ? ok(student) : fail(404, 'NOT_FOUND', 'Brak profilu kandydata.');
 }
 
 /** GET /students/me/skills: umiejętności z poziomem deklarowanym i/lub potwierdzonym. */
@@ -234,7 +234,7 @@ export function putEmployer(body: Partial<EmployerProfileRequest> | null): MockR
 
   const state = load();
   if (!state.user) return fail(401, 'UNAUTHORIZED', 'Brak konta.');
-  if (state.student) return fail(409, 'PROFILE_TYPE_CONFLICT', 'To konto ma już profil studenta.');
+  if (state.student) return fail(409, 'PROFILE_TYPE_CONFLICT', 'To konto ma już profil kandydata.');
   state.employer = {
     userId: state.user.userId,
     email: state.user.email,
@@ -814,9 +814,9 @@ export function applyToTask(taskId: string): MockResult {
   const state = load();
   const offer = offerByTaskId(taskId);
   if (!offer || offer.status !== 'Open') return fail(404, 'NOT_FOUND', 'Zadanie nie istnieje.');
-  if (!state.student?.termsAcceptedAt) return fail(403, 'FORBIDDEN', 'Uzupełnij profil studenta.');
+  if (!state.student?.termsAcceptedAt) return fail(403, 'FORBIDDEN', 'Uzupełnij profil kandydata.');
   if (state.applications.some((a) => a.taskId === taskId)) {
-    return fail(409, 'ALREADY_APPLIED', 'Student już aplikował na to zadanie.');
+    return fail(409, 'ALREADY_APPLIED', 'Kandydat już aplikował na to zadanie.');
   }
   if (offer.applicationLimitReached) {
     return fail(409, 'APPLICATION_LIMIT_REACHED', 'Limit zgłoszeń dla tej oferty został osiągnięty.');

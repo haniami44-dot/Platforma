@@ -97,7 +97,7 @@ export const routes: Routes = [
   },
   {
     path: 'panel/zgloszenia',
-    title: 'Zgłoszenia studentów',
+    title: 'Zgłoszenia kandydatów',
     canActivate: [employerGuard({ requireProfile: true })],
     loadComponent: () => import('./employer/applications/employer-applications-page').then((m) => m.EmployerApplicationsPage),
   },

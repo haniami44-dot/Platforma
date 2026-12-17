@@ -11,13 +11,13 @@ import { EmployerReviewService } from '../../core/api/employer-review.service';
   selector: 'app-next-stage-decision',
   template: `
     <section class="box" aria-labelledby="next-stage-heading">
-      <h2 id="next-stage-heading">Kolejny etap rekrutacji</h2>
+      <h2 id="next-stage-heading">Obrona zadania na żywo</h2>
 
       <p class="status" [class.status--yes]="current()" role="status">
         @if (current()) {
-          <strong>Zaproszono do kolejnego etapu.</strong> Student widzi zaproszenie w swoich rekrutacjach.
+          <strong>Zaproszono na obronę zadania na żywo.</strong> Kandydat widzi zaproszenie w swoich rekrutacjach.
         } @else {
-          <strong>Nie zaproszono do kolejnego etapu.</strong> Możesz zaprosić studenta niezależnie od wyniku zadania.
+          <strong>Nie zaproszono na obronę.</strong> Możesz zaprosić kandydata niezależnie od wyniku zadania.
         }
       </p>
 
@@ -26,16 +26,17 @@ import { EmployerReviewService } from '../../core/api/employer-review.service';
 
       @if (!confirming()) {
         <button type="button" class="btn" [class.btn--primary]="!current()" (click)="ask()">
-          {{ current() ? 'Cofnij zaproszenie' : 'Zaproś do kolejnego etapu' }}
+          {{ current() ? 'Cofnij zaproszenie' : 'Zaproś na obronę zadania na żywo' }}
         </button>
       } @else {
         <div class="confirm" role="alertdialog" aria-labelledby="next-stage-confirm">
           <p id="next-stage-confirm">
             @if (current()) {
-              Czy na pewno chcesz <strong>cofnąć zaproszenie</strong> do kolejnego etapu?
+              Czy na pewno chcesz <strong>cofnąć zaproszenie</strong> na obronę zadania na żywo?
             } @else {
-              Czy na pewno chcesz <strong>zaprosić studenta</strong> do kolejnego etapu? Kolejne etapy odbywają się
-              poza platformą - to tylko oznaczenie widoczne dla studenta. Decyzję możesz później zmienić.
+              Czy na pewno chcesz <strong>zaprosić kandydata na obronę zadania na żywo</strong>?
+              To tylko oznaczenie widoczne dla kandydata. Sama obrona odbywa się poza platformą.
+              Decyzję możesz później zmienić.
             }
           </p>
           <div class="actions">
@@ -91,7 +92,7 @@ export class NextStageDecision {
         this.sending.set(false);
         this.confirming.set(false);
         this.current.set(res.invitedToNextStage);
-        this.success.set(res.invitedToNextStage ? 'Zaproszenie zostało zapisane.' : 'Zaproszenie zostało cofnięte.');
+        this.success.set(res.invitedToNextStage ? 'Zaproszenie na obronę zostało zapisane.' : 'Zaproszenie na obronę zostało cofnięte.');
         this.changed.emit(res.invitedToNextStage);
       },
       error: (err: unknown) => {

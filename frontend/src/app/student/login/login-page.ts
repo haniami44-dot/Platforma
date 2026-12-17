@@ -20,7 +20,7 @@ import { safeReturnUrl } from '../../core/auth/guards';
         } @else if (managing()) {
           <p>Wybierz dodatkowy sposób dostępu do swojego konta.</p>
         } @else {
-          <p>Wybierz, jak chcesz zalogować się do Platformy.</p>
+          <p>Wyślemy jednorazowy link na Twój adres e-mail.</p>
         }
       </header>
 
@@ -29,9 +29,8 @@ import { safeReturnUrl } from '../../core/auth/guards';
       }
 
       @if (auth.useMock) {
-        <button type="button" class="provider" [disabled]="busy()" (click)="loginMock()">
-          <img src="/branding/microsoft.svg" alt="" width="22" height="22" />
-          <span>Zaloguj przez Microsoft</span>
+        <button type="button" class="btn btn--primary submit" [disabled]="busy()" (click)="loginMock()">
+          Zaloguj się (tryb testowy)
         </button>
         <p class="help">Tryb testowy. Logowanie jest symulowane.</p>
       } @else if (methods(); as available) {
@@ -41,29 +40,6 @@ import { safeReturnUrl } from '../../core/auth/guards';
           </button>
           <a class="back-link" routerLink="/logowanie" [queryParams]="{ manage: true }">Wróć do metod logowania</a>
         } @else {
-          @if (!externalSignup()) {
-            <div class="providers">
-              @for (provider of providers; track provider.id) {
-                <button type="button" class="provider" (click)="start(provider.id)"
-                  [disabled]="!available[provider.id] || available.linked.includes(provider.id) || busy()">
-                  @if (provider.id === 'google') {
-                    <span class="google-icon" aria-hidden="true"></span>
-                  } @else {
-                    <img src="/branding/microsoft.svg" alt="" width="22" height="22" />
-                  }
-                  <span>{{ managing() ? 'Połącz konto ' : 'Zaloguj przez ' }}{{ provider.name }}</span>
-                  @if (available.linked.includes(provider.id)) {
-                    <span class="provider-note">Połączono</span>
-                  } @else if (!available[provider.id]) {
-                    <span class="provider-note">Nieaktywne</span>
-                  }
-                </button>
-              }
-            </div>
-            @if (!managing() || !available.emailVerified) {
-              <div class="divider"><span>{{ managing() ? 'e-mail' : 'lub' }}</span></div>
-            }
-          }
           @if (managing() && available.emailVerified) {
             <p class="feedback" role="status">Możesz też logować się linkiem wysłanym na {{ available.accountEmail }}.</p>
           } @else if (available.email) {
@@ -83,6 +59,7 @@ import { safeReturnUrl } from '../../core/auth/guards';
             @if (sent()) {
               <p class="feedback" role="status">
                 Otwórz link w tej samej przeglądarce. Jest ważny przez 15 minut.
+                Jeśli wiadomości nie ma w skrzynce, sprawdź folder spam.
               </p>
             }
             @if (available.developmentMailbox) {
@@ -93,7 +70,7 @@ import { safeReturnUrl } from '../../core/auth/guards';
           }
         }
       } @else if (!errorMessage()) {
-        <p class="help" role="status">Ładowanie metod logowania…</p>
+        <p class="help" role="status">Ładowanie…</p>
       }
     </section>
   `,

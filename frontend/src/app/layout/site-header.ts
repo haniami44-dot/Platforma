@@ -8,7 +8,9 @@ import { AuthService } from '../core/auth/auth.service';
   imports: [RouterLink, RouterLinkActive],
   template: `
     <header class="header">
-      <a class="logo" routerLink="/oferty" aria-label="Strona główna">LOGO</a>
+      <a class="logo" routerLink="/oferty" aria-label="JobProof, strona główna">
+        <img src="/branding/jobproof.png" alt="JobProof" />
+      </a>
       <nav class="nav" aria-label="Główna nawigacja">
         <a routerLink="/oferty" routerLinkActive="active">Oferty</a>
         @if (auth.user(); as user) {
@@ -19,9 +21,6 @@ import { AuthService } from '../core/auth/auth.service';
           } @else {
             <a routerLink="/aplikacje" routerLinkActive="active">Moje rekrutacje</a>
           }
-        }
-        @if (auth.isLoggedIn()) {
-          <a routerLink="/logowanie" [queryParams]="{ manage: true }">Metody logowania</a>
         }
       </nav>
       <div class="actions">
@@ -50,18 +49,8 @@ import { AuthService } from '../core/auth/auth.service';
       margin: 0 auto;
       padding: 16px 24px;
     }
-    .logo {
-      display: grid;
-      place-items: center;
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      background: var(--blue);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      text-decoration: none;
-    }
+    .logo { display: block; line-height: 0; text-decoration: none; }
+    .logo img { display: block; height: 36px; width: auto; }
     .nav {
       display: flex;
       gap: 28px;

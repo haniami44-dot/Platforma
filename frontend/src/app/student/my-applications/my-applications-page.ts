@@ -31,6 +31,7 @@ import { StatusBadge } from '../../shared/status-badge';
           @for (a of list.items; track a.applicationId) {
             <li class="card">
               <div class="card__main">
+                <p class="kind kind--application">Zgłoszenie</p>
                 <a class="card__title" [routerLink]="['/aplikacje', a.applicationId]">{{ a.taskTitle }}</a>
                 <p class="card__meta">{{ a.offerTitle }} · {{ a.companyName }}</p>
                 <p class="card__meta">{{ dateInfo(a.status, a) }}</p>
@@ -42,7 +43,7 @@ import { StatusBadge } from '../../shared/status-badge';
                     {{ ev.percentageResult }}% · {{ ev.isPassed ? 'zaliczone' : 'niezaliczone' }}
                   </span>
                 }
-                @if (a.invitedToNextStage) { <span class="invited">Zaproszenie do kolejnego etapu</span> }
+                @if (a.invitedToNextStage) { <span class="invited">Zaproszenie na obronę zadania na żywo</span> }
               </div>
             </li>
           }
@@ -53,7 +54,7 @@ import { StatusBadge } from '../../shared/status-badge';
   styles: `
     h1 { margin: 8px 0 16px; font-size: 26px; }
     .list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
-    .card { position: relative; display: flex; justify-content: space-between; gap: 16px; padding: 16px 20px; border-radius: 24px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+    .card { position: relative; display: flex; justify-content: space-between; gap: 16px; padding: 16px 20px; border-radius: 24px; border-left: 6px solid var(--navy); background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
     .card:hover { box-shadow: 0 4px 14px rgb(0 0 0 / 14%); }
     .card__main { min-width: 0; }
     .card__title { color: inherit; font-size: 17px; font-weight: 700; text-decoration: none; }

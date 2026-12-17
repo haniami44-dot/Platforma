@@ -27,7 +27,7 @@ function toLocalInput(iso: string | null): string {
   template: `
     <form class="panel form" (ngSubmit)="save()" novalidate>
       <h2>Zadanie rekrutacyjne</h2>
-      <p class="lead">Jedna oferta ma jedno zadanie. Treść szczegółowa będzie widoczna dla studenta dopiero po rozpoczęciu zadania.</p>
+      <p class="lead">Jedna oferta ma jedno zadanie. Treść szczegółowa będzie widoczna dla kandydata dopiero po rozpoczęciu zadania.</p>
 
       <label class="field">
         <span>Tytuł zadania *</span>
@@ -50,7 +50,7 @@ function toLocalInput(iso: string | null): string {
         <label class="field">
           <span>Limit czasu (minuty) *</span>
           <input name="timeLimitMinutes" type="number" min="1" step="1" [ngModel]="timeLimitMinutes()" (ngModelChange)="timeLimitMinutes.set($event)" />
-          <small>Czas liczony od kliknięcia „Rozpocznij” przez studenta.</small>
+          <small>Czas liczony od kliknięcia „Rozpocznij” przez kandydata.</small>
           @if (fieldError('timeLimitMinutes'); as e) { <em class="err">{{ e }}</em> }
         </label>
         <label class="field">
@@ -74,7 +74,7 @@ function toLocalInput(iso: string | null): string {
           </label>
         }
       </fieldset>
-      <p class="hint">Link i odpowiedź tekstowa są zawsze dozwolone. Student może dodać maksymalnie 3 pliki, każdy do 10 MB.</p>
+      <p class="hint">Link i odpowiedź tekstowa są zawsze dozwolone. Kandydat może dodać maksymalnie 3 pliki, każdy do 10 MB.</p>
       @if (fieldError('responseFormat'); as e) { <em class="err">{{ e }}</em> }
 
       <h3>Wymagane umiejętności *</h3>

@@ -36,12 +36,13 @@ import { NextStageDecision } from './next-stage-decision';
       <article class="panel">
         <header class="head">
           <div>
+            <p class="kind kind--application">Zgłoszenie kandydata</p>
             @if (student.value(); as s) {
               <h1>{{ s.firstName }} {{ s.lastName }}</h1>
               <p class="meta"><a [href]="'mailto:' + s.email">{{ s.email }}</a></p>
             } @else {
-              <h1>Zgłoszenie studenta</h1>
-              @if (!student.isLoading()) { <p class="meta">Dane studenta są chwilowo niedostępne.</p> }
+              <h1>Zgłoszenie kandydata</h1>
+              @if (!student.isLoading()) { <p class="meta">Dane kandydata są chwilowo niedostępne.</p> }
             }
           </div>
           <app-status-badge [status]="a.status" />
@@ -66,11 +67,11 @@ import { NextStageDecision } from './next-stage-decision';
 
         @switch (a.status) {
           @case ('SubmittedForReview') {
-            <app-submission-summary [applicationId]="a.applicationId" heading="Rozwiązanie studenta" [downloadable]="true" />
+            <app-submission-summary [applicationId]="a.applicationId" heading="Rozwiązanie kandydata" [downloadable]="true" />
             <app-evaluation-form [application]="a" (evaluated)="onEvaluated()" />
           }
           @case ('ProcessFinished') {
-            <app-submission-summary [applicationId]="a.applicationId" heading="Rozwiązanie studenta" [downloadable]="true" />
+            <app-submission-summary [applicationId]="a.applicationId" heading="Rozwiązanie kandydata" [downloadable]="true" />
             @if (a.submissionId; as submissionId) {
               <h2 class="section">Wystawiona ocena</h2>
               <app-evaluation-view [submissionId]="submissionId" [employerView]="true" />
@@ -80,7 +81,7 @@ import { NextStageDecision } from './next-stage-decision';
           }
           @default {
             <app-state-message kind="empty"
-              [text]="a.status === 'InProgress' ? 'Student realizuje zadanie - rozwiązanie nie zostało jeszcze przesłane.' : 'Student zaaplikował, ale nie rozpoczął jeszcze zadania.'" />
+              [text]="a.status === 'InProgress' ? 'Kandydat realizuje zadanie. Rozwiązanie nie zostało jeszcze przesłane.' : 'Kandydat zaaplikował, ale nie rozpoczął jeszcze zadania.'" />
           }
         }
       </article>

@@ -21,7 +21,7 @@ type StatusFilter = '' | ApplicationStatus;
   imports: [RouterLink, StateMessage],
   template: `
     <header class="head">
-      <h1>Zgłoszenia studentów</h1>
+      <h1>Zgłoszenia kandydatów</h1>
     </header>
 
     <div class="filters">
@@ -61,9 +61,12 @@ type StatusFilter = '' | ApplicationStatus;
           @for (a of list.items; track a.applicationId) {
             <li class="card" [class.card--pending]="a.status === 'SubmittedForReview'">
               <div class="card__top">
-                <a class="card__title" [routerLink]="['/panel/zgloszenia', a.applicationId]">
-                  {{ a.student.firstName }} {{ a.student.lastName }}
-                </a>
+                <div>
+                  <p class="kind kind--application">Zgłoszenie</p>
+                  <a class="card__title" [routerLink]="['/panel/zgloszenia', a.applicationId]">
+                    {{ a.student.firstName }} {{ a.student.lastName }}
+                  </a>
+                </div>
                 <span class="badge" [class]="'badge status-' + a.status">{{ statusLabel(a) }}</span>
               </div>
               <p class="card__meta">{{ a.student.email }}</p>
@@ -78,7 +81,7 @@ type StatusFilter = '' | ApplicationStatus;
                 }
                 @if (a.percentageResult !== null) { <li>Wynik: <strong>{{ a.percentageResult }}%</strong></li> }
                 @if (a.status === 'ProcessFinished') {
-                  <li><span class="invite" [class.invite--yes]="a.invitedToNextStage">{{ a.invitedToNextStage ? 'Zaproszono do kolejnego etapu' : 'Nie zaproszono do kolejnego etapu' }}</span></li>
+                  <li><span class="invite" [class.invite--yes]="a.invitedToNextStage">{{ a.invitedToNextStage ? 'Zaproszono na obronę' : 'Bez zaproszenia na obronę' }}</span></li>
                 }
               </ul>
               <div class="actions">

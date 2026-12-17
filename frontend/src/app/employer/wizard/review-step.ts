@@ -65,7 +65,7 @@ import { toDrafts, validateRubric } from './rubric-validation';
           @for (s of task().skills; track s.skillId) { <li class="pill">{{ s.name }}</li> }
         </ul>
         <details>
-          <summary>Szczegółowa treść (student zobaczy ją dopiero po rozpoczęciu zadania)</summary>
+          <summary>Szczegółowa treść (kandydat zobaczy ją dopiero po rozpoczęciu zadania)</summary>
           <p class="text">{{ task().detailedDescription }}</p>
         </details>
       </article>

@@ -25,7 +25,7 @@ import {
       <h2>Rubryka oceny</h2>
       <p class="lead">
         Dodaj kryteria oceny z wagami. Każde kryterium ma dokładnie 4 poziomy (0 – najniższy, 3 – najwyższy).
-        Student zobaczy rubrykę przed aplikacją, a Ty wybierzesz jeden poziom na kryterium przy ocenie.
+        Kandydat zobaczy rubrykę przed aplikacją, a Ty wybierzesz jeden poziom na kryterium przy ocenie.
       </p>
 
       <div class="total" [class.total--ok]="validation().total === 100" [class.total--bad]="validation().total !== 100" role="status">

@@ -13,9 +13,12 @@ import { WORK_DIMENSION_LABELS, WORK_MODE_LABELS, formatMinutes } from '../../sh
       <div class="card__logo" aria-hidden="true">{{ o.employer.companyName }}</div>
       <div class="card__body">
         <div class="card__head">
-          <h3>
-            <a class="card__link" [routerLink]="['/oferty', o.offerId]">{{ o.title }}</a>
-          </h3>
+          <div>
+            <p class="kind kind--offer">Oferta</p>
+            <h3>
+              <a class="card__link" [routerLink]="['/oferty', o.offerId]">{{ o.title }}</a>
+            </h3>
+          </div>
           @if (o.applicationLimitReached) {
             <span class="badge badge--warn">Limit zgłoszeń osiągnięty</span>
           }

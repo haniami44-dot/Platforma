@@ -90,7 +90,7 @@
       <div class="cta">
         <ng-container [ngTemplateOutlet]="applyAction" />
         @if (isEmployer()) {
-          <p class="muted">Aplikować na zadania mogą tylko konta studentów.</p>
+          <p class="muted">Aplikować na zadania mogą tylko konta kandydatów.</p>
         } @else if (o.applicationLimitReached && !existing()) {
           <p class="muted">Do tej oferty nie można już aplikować.</p>
         }
@@ -101,7 +101,7 @@
       <ng-template #applyAction>
         @if (isEmployer()) {
           <button type="button" class="btn btn--primary btn--cta" disabled
-            title="Aplikować na zadania mogą tylko studenci">Aplikuj z zadaniem</button>
+            title="Aplikować na zadania mogą tylko kandydaci">Aplikuj z zadaniem</button>
         } @else if (existing(); as app) {
           <a class="btn btn--primary btn--cta" [routerLink]="['/aplikacje', app.applicationId]">
             {{ existingLabels[app.status] }}

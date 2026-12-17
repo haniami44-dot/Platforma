@@ -34,6 +34,7 @@ import { StateMessage } from '../../shared/state-message';
       <article class="panel">
         <header class="head">
           <div>
+            <p class="kind kind--offer">Oferta</p>
             <h1>{{ o.title }}</h1>
             <p class="meta">{{ o.employer.companyName }} · {{ o.city }}</p>
           </div>

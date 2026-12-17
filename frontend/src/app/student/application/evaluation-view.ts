@@ -31,9 +31,9 @@ import { StateMessage } from '../../shared/state-message';
       @if (!employerView()) {
       <section class="next" [class.next--yes]="invited()">
         @if (invited()) {
-          <strong>Zaproszenie do kolejnego etapu.</strong> Pracodawca zaprosił Cię do dalszej rekrutacji.
+          <strong>Zaproszenie na obronę zadania na żywo.</strong> Pracodawca zaprosił Cię do obrony rozwiązania.
         } @else {
-          <strong>Informacja o dalszym procesie.</strong> Na ten moment pracodawca nie zaprosił Cię do kolejnego etapu.
+          <strong>Informacja o dalszym procesie.</strong> Na ten moment pracodawca nie zaprosił Cię na obronę zadania na żywo.
         }
       </section>
       }

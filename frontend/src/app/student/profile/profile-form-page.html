@@ -8,10 +8,10 @@
     <fieldset class="roles">
       <legend>Jak chcesz korzystać z platformy?</legend>
       <label class="role role--active">
-        <input type="radio" name="role" checked /> Student
+        <input type="radio" name="role" checked /> Kandydat
       </label>
       <label class="role" [class.role--off]="!canChooseEmployer()"
-        [title]="canChooseEmployer() ? '' : 'To konto ma już profil studenta'">
+        [title]="canChooseEmployer() ? '' : 'To konto ma już profil kandydata'">
         <input type="radio" name="role" [disabled]="!canChooseEmployer()" (change)="chooseEmployer()" /> Pracodawca
       </label>
     </fieldset>

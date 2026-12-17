@@ -34,7 +34,7 @@ import { StateMessage } from '../../shared/state-message';
           <fieldset class="roles">
             <legend>Jak chcesz korzystać z platformy?</legend>
             <label class="role">
-              <input type="radio" name="role" (change)="chooseStudent()" /> Student
+              <input type="radio" name="role" (change)="chooseStudent()" /> Kandydat
             </label>
             <label class="role role--active">
               <input type="radio" name="role" checked /> Pracodawca
