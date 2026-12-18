@@ -26,7 +26,7 @@ type StatusFilter = '' | ApplicationStatus;
 
     <div class="filters">
       <label class="filters__offer">
-        Oferta
+        <span>Filtruj według oferty</span>
         <select [value]="offerId() ?? ''" (change)="setOffer($event)">
           <option value="">Wszystkie oferty</option>
           @for (o of offerOptions(); track o.offerId) {
@@ -70,7 +70,7 @@ type StatusFilter = '' | ApplicationStatus;
       } @else {
         <ul class="list">
           @for (a of list.items; track a.applicationId) {
-            <li class="card" [class.card--pending]="a.status === 'SubmittedForReview'">
+            <li class="card" [class.card--review]="a.status === 'SubmittedForReview'" [class.card--done]="a.status === 'ProcessFinished'" [class.card--progress]="a.status === 'InProgress'">
               <div class="card__top">
                 <div>
                   <p class="kind kind--application">Zgłoszenie</p>
@@ -119,7 +119,15 @@ type StatusFilter = '' | ApplicationStatus;
     .head { margin: 8px 0 16px; }
     h1 { margin: 0; font-size: 26px; }
     .filters { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
-    .filters__offer { display: flex; flex-direction: column; gap: 4px; max-width: 420px; font-size: 13px; font-weight: 600; }
+    .filters__offer {
+      display: flex; flex-direction: column; gap: 8px; max-width: 480px;
+      padding: 12px 14px; border: 2px solid var(--navy); border-radius: 16px; background: #fff;
+      font-size: 14px; font-weight: 700; color: var(--navy);
+    }
+    .filters__offer select {
+      padding: 10px 12px; border: 2px solid var(--blue); border-radius: 10px; background: #fff;
+      color: var(--text); font: inherit; font-size: 15px; font-weight: 600;
+    }
     select { padding: 8px 10px; border: 1px solid #c3ccd8; border-radius: 10px; background: #fff; font: inherit; font-weight: 400; }
     .sort { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
     .sort label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
@@ -128,7 +136,9 @@ type StatusFilter = '' | ApplicationStatus;
     .tab--active { background: var(--blue); color: #fff; font-weight: 600; }
     .list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
     .card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; border-radius: 24px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
-    .card--pending { border-left: 6px solid var(--blue); }
+    .card--done { background: #e7f6ec; }
+    .card--review { background: #d7e8ff; border-left: 6px solid var(--navy); }
+    .card--progress { background: #fff4cc; }
     .card:hover { box-shadow: 0 4px 14px rgb(0 0 0 / 14%); }
     .card__top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .card__title { color: inherit; font-size: 17px; font-weight: 700; text-decoration: none; }

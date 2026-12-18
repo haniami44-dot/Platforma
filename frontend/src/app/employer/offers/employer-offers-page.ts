@@ -74,7 +74,7 @@ type StatusFilter = '' | OfferStatus;
       } @else {
         <ul class="list">
           @for (o of list.items; track o.offerId) {
-            <li class="card">
+            <li class="card" [class]="'card card--' + o.status">
               <div class="card__top">
                 <a class="card__title" [routerLink]="['/panel/oferty', o.offerId]">{{ o.title }}</a>
                 <app-offer-status-badge [status]="o.status" />
@@ -148,6 +148,9 @@ type StatusFilter = '' | OfferStatus;
     .tab--active { background: var(--blue); color: #fff; font-weight: 600; }
     .list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
     .card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; border-radius: 24px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+    .card--Open { background: #e7f6ec; }
+    .card--Closed { background: #fde8e8; }
+    .card--Draft { background: #eef0f3; }
     .card:hover { box-shadow: 0 4px 14px rgb(0 0 0 / 14%); }
     .card__top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .card__title { color: inherit; font-size: 17px; font-weight: 700; text-decoration: none; }

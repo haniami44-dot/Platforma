@@ -21,13 +21,13 @@
     padding: 10px 14px;
     border: 0;
     border-radius: 12px;
-    background: var(--blue);
-    color: #fff;
+    background: #fff;
+    color: var(--text);
     font: inherit;
     font-size: 14px;
 
-    &::placeholder { color: rgb(255 255 255 / 85%); }
-    option { color: var(--text); }
+    &::placeholder { color: var(--muted); }
+    option { color: var(--text); background: #fff; }
     &--grow { flex: 1 1 220px; }
   }
 
@@ -92,9 +92,28 @@
   color: var(--text);
   font: inherit;
   font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
 
   &--active { background: var(--blue); color: #fff; }
+
+  &--it { border-color: var(--navy); color: var(--navy); }
+  &--it.chip--active { background: var(--navy); color: #fff; }
+
+  &--data { border-color: #b42318; color: #8f1d14; }
+  &--data.chip--active { background: #b42318; color: #fff; }
+
+  &--ux { border-color: #6d28d9; color: #5b21b6; }
+  &--ux.chip--active { background: #5b21b6; color: #fff; }
+
+  &--marketing { border-color: #be185d; color: #9d174d; }
+  &--marketing.chip--active { background: #9d174d; color: #fff; }
+
+  &--sales { border-color: #c9a227; color: #5c4300; }
+  &--sales.chip--active { background: #f3c94a; border-color: #8a6500; color: #3a2a00; }
+
+  &--projects { border-color: #ea580c; color: #9a3412; }
+  &--projects.chip--active { background: #c2410c; color: #fff; }
 }
 
 .results {

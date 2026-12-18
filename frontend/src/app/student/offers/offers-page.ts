@@ -20,6 +20,17 @@ import { OffersQuery } from './offers-query';
 
 const PAGE_SIZE = 6;
 
+/** Kolejność grup w filtrze umiejętności. Reszta katalogu zostaje na końcu. */
+const SKILL_FILTER_ORDER = [
+  'IT',
+  'Analiza danych',
+  'UX/UI',
+  'Marketing',
+  'Sprzedaż i obsługa klienta',
+  'Zarządzanie projektami',
+  'Języki obce',
+];
+
 /** Lista ofert z wyszukiwarką i filtrami (ekran_startowy.png, ekran_oferty.png). */
 @Component({
   selector: 'app-offers-page',
@@ -77,8 +88,22 @@ export class OffersPage implements OnInit {
         category,
         skills: (byCategory.get(category.categoryId) ?? []).sort((a, b) => a.name.localeCompare(b.name, 'pl')),
       }))
-      .filter((group) => group.skills.length > 0);
+      .filter((group) => group.skills.length > 0)
+      .sort((a, b) => skillFilterRank(a.category.name) - skillFilterRank(b.category.name));
   });
+
+  /** Kolor przycisku filtra. Nieznana kategoria zostaje przy dotychczasowym błękicie. */
+  protected skillTone(name: string): string {
+    switch (name) {
+      case 'IT': return 'it';
+      case 'Analiza danych': return 'data';
+      case 'UX/UI': return 'ux';
+      case 'Marketing': return 'marketing';
+      case 'Sprzedaż i obsługa klienta': return 'sales';
+      case 'Zarządzanie projektami': return 'projects';
+      default: return 'lang';
+    }
+  }
 
   protected readonly totalPages = computed(() => {
     const r = this.result();
@@ -215,4 +240,9 @@ export class OffersPage implements OnInit {
         },
       });
   }
+}
+
+function skillFilterRank(name: string): number {
+  const index = SKILL_FILTER_ORDER.indexOf(name);
+  return index === -1 ? SKILL_FILTER_ORDER.length : index;
 }

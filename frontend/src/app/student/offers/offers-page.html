@@ -84,6 +84,7 @@
               <button
                 type="button"
                 class="chip"
+                [class]="'chip chip--' + skillTone(group.category.name)"
                 [class.chip--active]="skillIds().includes(skill.skillId)"
                 [attr.aria-pressed]="skillIds().includes(skill.skillId)"
                 (click)="toggleSkill(skill.skillId)"
