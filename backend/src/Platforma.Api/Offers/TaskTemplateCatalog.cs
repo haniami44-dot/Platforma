@@ -322,7 +322,8 @@ internal static class TaskTemplateCatalog
         SortOrder = number,
         Title = title,
         Context = context,
-        Instructions = instructions.Trim(),
+        // Keep the line endings recorded by the AddTaskTemplates migration on every OS.
+        Instructions = instructions.Trim().ReplaceLineEndings("\r\n"),
         GraderNote = graderNote,
         TimeLimitMinutes = minutes,
         PassThreshold = 60,
