@@ -183,6 +183,41 @@ namespace Platforma.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Platforma.Api.Applications.StudentSkillEvidence", b =>
+                {
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SkillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Score")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ApplicationId", "SkillId");
+
+                    b.HasIndex("SkillId");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("StudentId", "SkillId");
+
+                    b.ToTable("student_skill_evidence", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_student_skill_evidence_Score", " \"Score\" BETWEEN 0 AND 100 ");
+                        });
+                });
+
             modelBuilder.Entity("Platforma.Api.Applications.Submission", b =>
                 {
                     b.Property<Guid>("SubmissionId")
@@ -1337,6 +1372,33 @@ namespace Platforma.Api.Data.Migrations
                         .WithOne("Evaluation")
                         .HasForeignKey("Platforma.Api.Applications.Evaluation", "SubmissionId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Platforma.Api.Applications.StudentSkillEvidence", b =>
+                {
+                    b.HasOne("Platforma.Api.Applications.Application", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Platforma.Api.Offers.Skill", null)
+                        .WithMany()
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Platforma.Api.Data.StudentProfile", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Platforma.Api.Offers.RecruitmentTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

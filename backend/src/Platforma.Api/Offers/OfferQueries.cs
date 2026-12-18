@@ -46,10 +46,12 @@ internal static class OfferQueries
             FOR UPDATE OF offers
             """).SingleOrDefaultAsync(cancellationToken);
 
-    public static IQueryable<OfferWithCounts> WithApplicationCounts(this IQueryable<Offer> query) =>
+    public static IQueryable<OfferWithCounts> WithApplicationCounts(
+        this IQueryable<Offer> query, PlatformaDbContext database) =>
         query.Select(offer => new OfferWithCounts(offer,
             offer.Task == null ? 0 : offer.Task.Applications.Count,
-            offer.Task == null ? 0 : offer.Task.Applications.Count(item => item.Status == Application.SubmittedForReview)));
+            offer.Task == null ? 0 : offer.Task.Applications.Count(item => item.Status == Application.SubmittedForReview),
+            database.EmployerLogos.Any(logo => logo.EmployerId == offer.EmployerId)));
 
     public static Task<int> ApplicationCount(Guid offerId, PlatformaDbContext database, CancellationToken cancellationToken) =>
         database.Applications.CountAsync(item => item.Task.OfferId == offerId, cancellationToken);
@@ -70,4 +72,4 @@ internal static class OfferQueries
     }
 }
 
-internal sealed record OfferWithCounts(Offer Offer, int ApplicationsCount, int ToReviewCount);
+internal sealed record OfferWithCounts(Offer Offer, int ApplicationsCount, int ToReviewCount, bool HasLogo);

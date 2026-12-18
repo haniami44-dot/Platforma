@@ -1,13 +1,12 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Platforma.Api.Applications;
 using Platforma.Api.Data;
 
 namespace Platforma.Api.Users;
 
 internal static class StudentSkillEndpoints
 {
-    private const decimal ConfirmationThreshold = 70m;
-
     public static void Map(RouteGroupBuilder student)
     {
         student.MapGet("/skills", Get);
@@ -89,40 +88,51 @@ internal static class StudentSkillEndpoints
     private static async Task<IResult> ReadSkills(
         Guid studentId, PlatformaDbContext database, CancellationToken cancellationToken)
     {
-        var evaluations =
-            from application in database.Applications
-            join submission in database.Submissions on application.ApplicationId equals submission.ApplicationId
-            join evaluation in database.Evaluations on submission.SubmissionId equals evaluation.SubmissionId
-            where application.StudentId == studentId
-            from taskSkill in application.Task.Skills
-            group new { taskSkill.RequiredLevel, evaluation.IsPassed, evaluation.PercentageResult } by taskSkill.SkillId into scores
-            select new
-            {
-                SkillId = scores.Key,
-                ConfirmedLevel = scores.Max(score =>
-                    score.IsPassed && score.PercentageResult >= ConfirmationThreshold ? score.RequiredLevel : null),
-                PassedTasksCount = (int?)scores.Sum(score => score.IsPassed ? 1 : 0),
-                AverageScore = (decimal?)scores.Average(score => score.PercentageResult)
-            };
-
-        var items =
-            from skill in database.Skills
+        var declared = await (
+            from declaration in database.StudentSkills
+            join skill in database.Skills on declaration.SkillId equals skill.SkillId
             join category in database.Categories on skill.CategoryId equals category.CategoryId
-            join declaration in database.StudentSkills.Where(item => item.StudentId == studentId)
-                on skill.SkillId equals declaration.SkillId into declarations
-            from declaration in declarations.DefaultIfEmpty()
-            join evaluation in evaluations on skill.SkillId equals evaluation.SkillId into results
-            from evaluation in results.DefaultIfEmpty()
-            let declaredLevel = (int?)declaration.DeclaredLevel
-            where declaredLevel != null || evaluation.ConfirmedLevel != null
-            orderby skill.Name, category.Name, skill.SkillId
-            select new
-            {
-                skill.SkillId, skill.Name, Category = category.Name, DeclaredLevel = declaredLevel,
-                evaluation.ConfirmedLevel, evaluation.PassedTasksCount, evaluation.AverageScore
-            };
+            where declaration.StudentId == studentId
+            select new { skill.SkillId, skill.Name, Category = category.Name, declaration.DeclaredLevel }
+        ).ToListAsync(cancellationToken);
 
-        return Results.Ok(new { Items = await items.ToListAsync(cancellationToken) });
+        var evidence = await (
+            from item in database.SkillEvidence
+            join skill in database.Skills on item.SkillId equals skill.SkillId
+            join category in database.Categories on skill.CategoryId equals category.CategoryId
+            join task in database.Tasks on item.TaskId equals task.TaskId
+            where item.StudentId == studentId
+            orderby task.Title, item.TaskId
+            select new { skill.SkillId, skill.Name, Category = category.Name, item.TaskId, task.Title, item.Score }
+        ).ToListAsync(cancellationToken);
+
+        var items = declared.Select(item => item.SkillId).Union(evidence.Select(item => item.SkillId))
+            .Select(skillId =>
+            {
+                var declaration = declared.FirstOrDefault(item => item.SkillId == skillId);
+                var sample = declaration is null
+                    ? evidence.First(item => item.SkillId == skillId)
+                    : null;
+                var name = declaration?.Name ?? sample!.Name;
+                var category = declaration?.Category ?? sample!.Category;
+                var tasks = evidence.Where(item => item.SkillId == skillId)
+                    .Select(item => new { item.TaskId, item.Title, item.Score }).ToList();
+                return new
+                {
+                    SkillId = skillId,
+                    Name = name,
+                    Category = category,
+                    DeclaredLevel = declaration is null ? (int?)null : declaration.DeclaredLevel,
+                    AverageScore = tasks.Count == 0 ? (decimal?)null : SkillScores.Average(tasks.Select(item => item.Score).ToList()),
+                    EvaluatedTasksCount = tasks.Count,
+                    Tasks = tasks
+                };
+            })
+            .OrderBy(item => item.Name, StringComparer.CurrentCulture)
+            .ThenBy(item => item.SkillId)
+            .ToList();
+
+        return Results.Ok(new { Items = items });
     }
 
     private static IResult ProfileNotFound() =>

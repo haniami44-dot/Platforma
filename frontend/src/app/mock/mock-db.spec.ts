@@ -168,15 +168,15 @@ describe('mock-db (konto, profil, aplikacje)', () => {
   it('umiejętności: PUT zmienia tylko deklarowane, potwierdzone zostają; walidacja 0–3', () => {
     db.getMe();
     db.putStudent(profile);
-    type Item = { skillId: string; declaredLevel: number | null; confirmedLevel: number | null };
+    type Item = { skillId: string; declaredLevel: number | null; evaluatedTasksCount: number };
     const items = () => (db.getMySkills().body as { items: Item[] }).items;
-    const confirmedBefore = items().filter((i) => i.confirmedLevel !== null);
+    const confirmedBefore = items().filter((i) => i.evaluatedTasksCount > 0);
     expect(confirmedBefore.length).toBeGreaterThan(0);
 
     const skillId = items()[0].skillId;
     expect(db.putMySkills({ items: [{ skillId, declaredLevel: 3 }] }).status).toBe(200);
     expect(items().find((i) => i.skillId === skillId)?.declaredLevel).toBe(3);
-    expect(items().filter((i) => i.confirmedLevel !== null)).toEqual(
+    expect(items().filter((i) => i.evaluatedTasksCount > 0)).toEqual(
       confirmedBefore.map((c) => (c.skillId === skillId ? { ...c, declaredLevel: 3 } : c)),
     );
 

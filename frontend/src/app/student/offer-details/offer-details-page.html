@@ -10,7 +10,7 @@
 } @else if (offer.value(); as o) {
   <article class="panel">
     <header class="head">
-      <div class="logo" aria-hidden="true">{{ o.employer.companyName }}</div>
+      <app-company-mark class="logo" [name]="o.employer.companyName" [src]="logoSrc()" alt="" />
       <div class="head__text">
         <p class="kind kind--offer">Oferta pracy</p>
         <h1>{{ o.title }}</h1>

@@ -38,7 +38,7 @@ internal static class OfferResponses
             row.ApplicationsCount,
             ApplicationLimitReached = row.ApplicationsCount >= offer.ApplicationLimit,
             offer.CreatedAt,
-            Employer = new { offer.Employer.CompanyName },
+            Employer = new { offer.Employer.CompanyName, row.HasLogo },
             Category = offer.Category is null ? null : new { offer.Category.CategoryId, offer.Category.Name },
             TaskPreview = offer.Task is null ? null : Preview(offer.Task)
         };

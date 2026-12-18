@@ -215,18 +215,25 @@ export interface SkillDto {
 // ---- Umiejętności studenta (GET/PUT /api/students/me/skills) ----
 export type SkillLevel = 0 | 1 | 2 | 3;
 
+/** Jedno ocenione zadanie uwzględnione w średniej skilla. */
+export interface SkillTaskScoreDto {
+  taskId: string;
+  title: string;
+  score: number;
+}
+
 /**
- * `declaredLevel` ustawia student, `confirmedLevel` i statystyki wylicza backend
- * (frontend ich nie liczy ani nie edytuje). Pola mogą być puste, gdy brak danych.
+ * `declaredLevel` ustawia kandydat. Średnią i listę zadań wylicza backend
+ * z kryteriów przypisanych do skilla. Skill bez takich ocen nie ma `averageScore`.
  */
 export interface StudentSkillDto {
   skillId: string;
   name: string;
   category: string;
   declaredLevel: SkillLevel | null;
-  confirmedLevel: SkillLevel | null;
-  passedTasksCount: number | null;
   averageScore: number | null;
+  evaluatedTasksCount: number;
+  tasks: SkillTaskScoreDto[];
 }
 
 export interface StudentSkillsRequest {
@@ -276,7 +283,7 @@ export interface OfferDto {
   applicationsCount: number;
   applicationLimitReached: boolean;
   createdAt: string;
-  employer: { companyName: string };
+  employer: { companyName: string; hasLogo?: boolean };
   category: { categoryId: string; name: string } | null;
   taskPreview: TaskPreviewDto | null;
 }

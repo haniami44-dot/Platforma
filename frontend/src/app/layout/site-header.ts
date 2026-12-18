@@ -3,11 +3,12 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { toUserMessage } from '../core/api/api-error';
 import { EmployersService } from '../core/api/employers.service';
 import { AuthService } from '../core/auth/auth.service';
+import { CompanyMark } from '../shared/company-mark';
 
 /** Nagłówek wg ekran_startowy.png. Panel pracodawcy pojawi się w późniejszym etapie. */
 @Component({
   selector: 'app-site-header',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, CompanyMark],
   template: `
     <header class="header">
       <a class="logo" routerLink="/oferty" aria-label="JobProof, strona główna">
@@ -32,10 +33,12 @@ import { AuthService } from '../core/auth/auth.service';
           </button>
         }
         @if (auth.user(); as user) {
-          <a class="user" [routerLink]="user.profileType === 'Employer' ? '/panel/profil' : '/profil'"
-            title="{{ user.profileType === 'Employer' ? 'Profil firmy' : 'Mój profil' }} ({{ user.email }})">{{ (user.firstName + ' ' + user.lastName).trim() || user.email }}</a>
-          @if (companyLogo(); as src) {
-            <img class="company-logo" [src]="src" alt="Logo firmy" />
+          @if (user.profileType === 'Employer') {
+            <a class="mark-link" routerLink="/panel/profil" aria-label="Profil firmy">
+              <app-company-mark [name]="companyName()" [src]="companyLogo()" alt="" />
+            </a>
+          } @else {
+            <a class="user" routerLink="/profil" title="Mój profil ({{ user.email }})">{{ (user.firstName + ' ' + user.lastName).trim() || user.email }}</a>
           }
           <button type="button" class="btn btn--primary" (click)="logout()" [disabled]="loggingOut()">Wyloguj</button>
         } @else {
@@ -83,7 +86,9 @@ import { AuthService } from '../core/auth/auth.service';
       gap: 12px;
     }
     .user { font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; }
-    .company-logo { width: 36px; height: 36px; object-fit: cover; border-radius: 8px; border: 2px solid var(--blue); }
+    .mark-link { display: block; line-height: 0; border-radius: 12px; }
+    .mark-link app-company-mark { width: 40px; height: 40px; border-radius: 12px; font-size: 13px; }
+    .mark-link:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
     .logout-error { color: #9b1c1c; max-width: 1052px; margin: 0 auto; padding: 0 24px; }
     .user:hover { text-decoration: underline; }
     @media (max-width: 560px) {
@@ -96,6 +101,7 @@ export class SiteHeader implements OnInit {
   protected readonly employers = inject(EmployersService);
   protected readonly router = inject(Router);
   protected readonly companyLogo = this.employers.logoUrl;
+  protected readonly companyName = signal('');
 
   protected readonly loggingOut = signal(false);
   protected readonly logoutFailed = signal(false);
@@ -109,8 +115,17 @@ export class SiteHeader implements OnInit {
       const id = user?.profileType === 'Employer' ? user.userId : null;
       if (id === this.trackedLogoUser) return;
       this.trackedLogoUser = id;
-      if (id) this.employers.refreshLogo().subscribe();
-      else this.employers.clearLogo();
+      this.companyName.set('');
+      if (id) {
+        this.employers.refreshLogo().subscribe();
+        this.employers.profile().subscribe({
+          next: (profile) => {
+            if (this.trackedLogoUser === id) this.companyName.set(profile.companyName);
+          },
+        });
+      } else {
+        this.employers.clearLogo();
+      }
     });
   }
 

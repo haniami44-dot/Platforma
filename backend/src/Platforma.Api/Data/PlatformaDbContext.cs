@@ -21,6 +21,7 @@ public sealed class PlatformaDbContext(DbContextOptions<PlatformaDbContext> opti
     internal DbSet<Submission> Submissions => Set<Submission>();
     internal DbSet<Attachment> Attachments => Set<Attachment>();
     internal DbSet<Evaluation> Evaluations => Set<Evaluation>();
+    internal DbSet<StudentSkillEvidence> SkillEvidence => Set<StudentSkillEvidence>();
 
     internal DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
     internal DbSet<LoginSession> LoginSessions => Set<LoginSession>();

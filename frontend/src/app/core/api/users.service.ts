@@ -28,7 +28,7 @@ export class UsersService {
     return this.http.put<StudentProfileDto>(`${environment.apiUrl}/students/me`, request);
   }
 
-  /** Umiejętności zadeklarowane i potwierdzone (jedna lista, pola `declaredLevel` / `confirmedLevel`). */
+  /** Umiejętności zadeklarowane i potwierdzone oceną (jedna lista). */
   skills(): Observable<StudentSkillDto[]> {
     return this.http
       .get<{ items: StudentSkillDto[] }>(`${environment.apiUrl}/students/me/skills`)

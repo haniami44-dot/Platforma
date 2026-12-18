@@ -118,10 +118,47 @@ internal static class DemoAccess
         database.Users.AddRange(klara, tomek, nina);
         await database.SaveChangesAsync(cancellationToken);
 
-        database.Offers.Add(DataOffer(employer.UserId, klara, tomek, now));
-        database.Offers.Add(MarketingOffer(employer.UserId, nina, now));
-        database.Offers.Add(DraftOffer(employer.UserId, now));
+        var offers = new[]
+        {
+            DataOffer(employer.UserId, klara, tomek, now),
+            MarketingOffer(employer.UserId, nina, now),
+            DraftOffer(employer.UserId, now)
+        };
+        database.Offers.AddRange(offers);
         await database.SaveChangesAsync(cancellationToken);
+        database.SkillEvidence.AddRange(offers.SelectMany(EvidenceFor));
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    private static IEnumerable<StudentSkillEvidence> EvidenceFor(Offer offer)
+    {
+        if (offer.Task is null)
+        {
+            yield break;
+        }
+
+        foreach (var application in offer.Task.Applications)
+        {
+            var evaluation = application.Submission?.Evaluation;
+            if (evaluation is null)
+            {
+                continue;
+            }
+
+            foreach (var (skillId, score) in SkillScores.ForTask(
+                evaluation.Criteria.Select(item => (item.Criterion.SkillId, item.Level.LevelNumber))))
+            {
+                yield return new StudentSkillEvidence
+                {
+                    ApplicationId = application.ApplicationId,
+                    SkillId = skillId,
+                    StudentId = application.StudentId,
+                    TaskId = application.TaskId,
+                    Score = score,
+                    CreatedAt = evaluation.EvaluatedAt
+                };
+            }
+        }
     }
 
     private static async Task RemoveStale(PlatformaDbContext database, CancellationToken cancellationToken)
@@ -216,6 +253,8 @@ internal static class DemoAccess
 
         if (applicationIds.Count > 0)
         {
+            await database.SkillEvidence.Where(item => applicationIds.Contains(item.ApplicationId))
+                .ExecuteDeleteAsync(cancellationToken);
             await database.Applications.Where(item => applicationIds.Contains(item.ApplicationId))
                 .ExecuteDeleteAsync(cancellationToken);
         }

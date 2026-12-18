@@ -1,4 +1,4 @@
-import { CriterionDraft, emptyCriterion, toDrafts, toRubricRequest, validateRubric } from './rubric-validation';
+import { CriterionDraft, emptyCriterion, missingSkillNames, toDrafts, toRubricRequest, validateRubric } from './rubric-validation';
 
 const criterion = (weight: number, over: Partial<CriterionDraft> = {}): CriterionDraft => ({
   name: 'Poprawność',
@@ -42,6 +42,32 @@ describe('validateRubric', () => {
   it('odrzuca wagi niecałkowite i spoza zakresu', () => {
     expect(validateRubric([criterion(100.5)]).criteria[0].weight).toBeTruthy();
     expect(validateRubric([criterion(0), criterion(100)]).criteria[0].weight).toBeTruthy();
+  });
+});
+
+describe('missingSkillNames', () => {
+  const skills = [
+    { skillId: 'python', name: 'Python' },
+    { skillId: 'sql', name: 'SQL' },
+  ];
+
+  it('wskazuje skill, którego nie ma na żadnym kryterium', () => {
+    expect(missingSkillNames(skills, [
+      { skillId: 'python' },
+      { skillId: 'python' },
+      { skillId: null },
+    ])).toEqual(['SQL']);
+  });
+
+  it('uznaje pokrycie, gdy każdy skill jest na co najmniej jednym kryterium', () => {
+    expect(missingSkillNames(skills, [
+      { skillId: 'python' },
+      { skillId: 'sql' },
+    ])).toEqual([]);
+  });
+
+  it('nie traktuje kryterium bez skilla jako pokrycia', () => {
+    expect(missingSkillNames(skills, [{ skillId: null }, { skillId: null }])).toEqual(['Python', 'SQL']);
   });
 });
 

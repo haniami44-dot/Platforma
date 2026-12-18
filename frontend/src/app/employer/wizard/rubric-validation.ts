@@ -34,6 +34,16 @@ export const emptyCriterion = (): CriterionDraft => ({
 
 const filled = (value: string) => value.trim().length > 0;
 
+/** Skille zadania, których nie ma na żadnym kryterium. Kryterium bez skilla nic nie pokrywa. */
+export function missingSkillNames(
+  skills: { skillId: string; name: string }[],
+  criteria: { skillId: string | null }[],
+): string[] {
+  return skills
+    .filter((skill) => !criteria.some((criterion) => criterion.skillId === skill.skillId))
+    .map((skill) => skill.name);
+}
+
 /**
  * Reguły z API_CONTRACT.md (sekcja 8): co najmniej jedno kryterium, nazwa i opis kryterium,
  * dokładnie 4 opisane poziomy (0-3), suma wag równa 100. To tylko wygoda dla użytkownika -

@@ -81,32 +81,36 @@ const LEVELS: SkillLevel[] = [0, 1, 2, 3];
       <section class="panel section" aria-labelledby="confirmed-title">
         <h2 id="confirmed-title">Umiejętności potwierdzone</h2>
         <p class="hint">
-          Potwierdzają je wyniki ocenionych zadań rekrutacyjnych. Nie możesz ich edytować.
+          Średnia z kryteriów przypisanych do umiejętności w ocenionych zadaniach. Nie możesz jej edytować.
         </p>
 
         @if (confirmed().length === 0) {
           <div class="empty empty--box">
             <p>Nie masz jeszcze potwierdzonych umiejętności.</p>
-            <p>Zaliczone zadania rekrutacyjne pojawią się tutaj automatycznie.</p>
+            <p>Pojawią się po ocenie zadania, którego kryteria są przypisane do umiejętności.</p>
             <a class="btn btn--primary" routerLink="/oferty">Przeglądaj oferty</a>
           </div>
         } @else {
           <ul class="confirmed">
             @for (s of confirmed(); track s.skillId) {
               <li class="confirmed__item">
-                <div>
-                  <strong>{{ s.name }}</strong>
-                  <small>{{ s.category }}</small>
+                <div class="confirmed__head">
+                  <div>
+                    <strong>{{ s.name }}</strong>
+                    <small>{{ s.category }}</small>
+                  </div>
+                  <p class="confirmed__score">{{ formatScore(s.averageScore ?? 0) }}%</p>
                 </div>
-                <dl>
-                  <div><dt>Poziom potwierdzony</dt><dd class="badge">{{ s.confirmedLevel }}</dd></div>
-                  @if (s.passedTasksCount != null) {
-                    <div><dt>Zaliczone zadania</dt><dd>{{ s.passedTasksCount }}</dd></div>
+                <div class="bar" role="meter" [attr.aria-label]="'Wynik umiejętności ' + s.name"
+                  [attr.aria-valuenow]="s.averageScore" aria-valuemin="0" aria-valuemax="100">
+                  <span [style.width.%]="barWidth(s.averageScore ?? 0)"></span>
+                </div>
+                <p class="confirmed__count">{{ taskCountLabel(s.evaluatedTasksCount) }}</p>
+                <ul class="tasks">
+                  @for (task of s.tasks; track task.taskId) {
+                    <li>{{ task.title }} – {{ formatScore(task.score) }}%</li>
                   }
-                  @if (s.averageScore != null) {
-                    <div><dt>Średni wynik</dt><dd>{{ formatScore(s.averageScore) }}%</dd></div>
-                  }
-                </dl>
+                </ul>
               </li>
             }
           </ul>
@@ -141,7 +145,7 @@ export class ProfileSkills {
   );
 
   protected readonly confirmed = computed(() =>
-    (this.data.value()?.mine ?? []).filter((s) => s.confirmedLevel != null),
+    (this.data.value()?.mine ?? []).filter((s) => s.evaluatedTasksCount > 0),
   );
 
   protected readonly dirty = computed(() => {
@@ -210,7 +214,19 @@ export class ProfileSkills {
   }
 
   protected formatScore(value: number): string {
-    return value.toLocaleString('pl-PL', { maximumFractionDigits: 2 });
+    return value.toLocaleString('pl-PL', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  }
+
+  protected barWidth(score: number): number {
+    return Math.min(100, Math.max(0, score));
+  }
+
+  protected taskCountLabel(count: number): string {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (count === 1) return '1 ocenione zadanie';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} ocenione zadania`;
+    return `${count} ocenionych zadań`;
   }
 
   private touch(): void {

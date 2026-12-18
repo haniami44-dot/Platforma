@@ -64,6 +64,8 @@ erDiagram
     CATEGORY ||--o{ SKILL : grupuje
     STUDENT ||--o{ STUDENT_SKILL : deklaruje
     SKILL ||--o{ STUDENT_SKILL : dotyczy
+    APPLICATION ||--o{ STUDENT_SKILL_EVIDENCE : potwierdza
+    SKILL ||--o{ STUDENT_SKILL_EVIDENCE : mierzy
     TASK ||--o{ TASK_SKILL : wymaga
     SKILL ||--o{ TASK_SKILL : dotyczy
     STUDENT ||--o{ APPLICATION : sklada
@@ -180,6 +182,14 @@ erDiagram
         uuid StudentId PK,FK
         uuid SkillId PK,FK
         int DeclaredLevel
+        datetime CreatedAt
+    }
+    STUDENT_SKILL_EVIDENCE {
+        uuid ApplicationId PK,FK
+        uuid SkillId PK,FK
+        uuid StudentId FK
+        uuid TaskId FK
+        decimal Score
         datetime CreatedAt
     }
     TASK_SKILL {
@@ -345,8 +355,9 @@ poziomem potwierdzonym przez platformę.
 
 -   PK złożony: `(StudentId, SkillId)`.
 -   Poziom deklarowany w ustalonym zakresie 0--3.
--   Poziom potwierdzony należy wyliczać z historii ocenionych zadań. Nie
-    pozwalaj studentowi ustawiać go przez `PUT`.
+-   Deklaracja nie jest wynikiem z ocen. Wynik skilla jest w
+    `STUDENT_SKILL_EVIDENCE`: jedna obserwacja na parę aplikacja + skill,
+    średnia kryteriów bez wag. Student nie ustawia jej przez `PUT`.
 -   Tabela i endpointy pozostają w modelu, ale ekran umiejętności i
     profil kompetencji są poza pierwszym przepływem frontendu.
 

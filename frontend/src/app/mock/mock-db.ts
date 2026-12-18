@@ -101,9 +101,18 @@ const emptyState = (): MockState => ({
  * Przykładowe umiejętności POTWIERDZONE. To tylko dane demonstracyjne "z backendu":
  * logika wyliczania poziomów należy do backendu i nie jest tu odtwarzana.
  */
-const MOCK_CONFIRMED: Record<string, { confirmedLevel: SkillLevel; passedTasksCount: number; averageScore: number }> = {
-  Python: { confirmedLevel: 2, passedTasksCount: 3, averageScore: 78.5 },
-  SQL: { confirmedLevel: 1, passedTasksCount: 1, averageScore: 66.67 },
+const MOCK_CONFIRMED: Record<string, { averageScore: number; tasks: { taskId: string; title: string; score: number }[] }> = {
+  Python: {
+    averageScore: 72.25,
+    tasks: [
+      { taskId: 'task-python-1', title: 'Zadanie 1', score: 66.7 },
+      { taskId: 'task-python-2', title: 'Zadanie 2', score: 77.8 },
+    ],
+  },
+  SQL: {
+    averageScore: 66.67,
+    tasks: [{ taskId: 'task-sql-1', title: 'Zadanie 3', score: 66.67 }],
+  },
 };
 
 /** Mock "pracodawcy": ocena pojawia się automatycznie tyle ms po wysłaniu rozwiązania. */
@@ -218,9 +227,9 @@ export function getMySkills(withConfirmed = true): MockResult {
         name: skill.name,
         category: MOCK_CATEGORIES.find((c) => c.categoryId === skill.categoryId)?.name ?? '',
         declaredLevel: declared?.declaredLevel ?? null,
-        confirmedLevel: conf?.confirmedLevel ?? null,
-        passedTasksCount: conf?.passedTasksCount ?? null,
         averageScore: conf?.averageScore ?? null,
+        evaluatedTasksCount: conf?.tasks.length ?? 0,
+        tasks: conf?.tasks ?? [],
       },
     ];
   });

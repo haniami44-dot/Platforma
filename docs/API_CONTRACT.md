@@ -241,7 +241,8 @@ i `GET /api/offers/{offerId}`. Oferta ma dokładnie jedno zadanie
   "applicationLimitReached": false,
   "createdAt": "2026-12-01T09:00:00Z",
   "employer": {
-    "companyName": "Example Sp. z o.o."
+    "companyName": "Example Sp. z o.o.",
+    "hasLogo": false
   },
   "category": {
     "categoryId": "c0000000-0000-4000-8000-000000000001",
@@ -287,8 +288,10 @@ Uwagi:
     zadania; oferty publiczne zawsze mają zadanie.
 -   `applicationLimitReached` = `applicationLimit != null` oraz
     `applicationsCount >= applicationLimit` (wylicza backend).
--   `employer.companyName` pochodzi z profilu pracodawcy. Logo firmy nie
-    jest częścią oferty: rekruter widzi je w swoim profilu i w nagłówku.
+-   `employer.companyName` pochodzi z profilu pracodawcy. `hasLogo` mówi,
+    czy pod `GET /api/offers/{offerId}/logo` jest plik logo. Sam plik nie
+    wchodzi do listy ofert. Brak logo to `404`. Widoczność jest taka sama
+    jak przy odczycie oferty.
 -   `rubricPreview` to widok dla studenta: kryteria, wagi i opisy
     poziomów (bez punktów, wynik wynika ze wzoru z sekcji 9).
 
@@ -744,12 +747,13 @@ paginacji):
 
 Oba endpointy wymagają zalogowania i profilu studenta.
 
--   `GET /api/students/me/skills` --- zwraca umiejętności studenta z
-    rozróżnieniem na deklarowane i potwierdzone. Poziom potwierdzony to
-    najwyższy poziom wymagany dla umiejętności w zaliczonym zadaniu
-    z wynikiem co najmniej 70%. Zadanie bez przypisanego poziomu nie
-    potwierdza poziomu. Licznik obejmuje wszystkie zaliczone zadania
-    dla umiejętności, a średnia wszystkie jej ocenione zadania.
+-   `GET /api/students/me/skills` --- zwraca umiejętności zadeklarowane
+    oraz potwierdzone oceną. Potwierdzenie powstaje tylko wtedy, gdy
+    kryteria rubryki miały przypisany skill. Wynik skilla w zadaniu to
+    średnia arytmetyczna procentów tych kryteriów (`poziom / 3 * 100`),
+    bez wag. Średnia na profilu to średnia tych obserwacji. Nie ma progu
+    zaliczenia. Skill tylko zadeklarowany ma `averageScore: null` i pustą
+    listę `tasks`.
 
 ``` json
 {
@@ -759,9 +763,12 @@ Oba endpointy wymagają zalogowania i profilu studenta.
       "name": "Python",
       "category": "IT",
       "declaredLevel": 1,
-      "confirmedLevel": 2,
-      "passedTasksCount": 3,
-      "averageScore": 78.5
+      "averageScore": 72.25,
+      "evaluatedTasksCount": 2,
+      "tasks": [
+        { "taskId": "7a2b0c11-0000-4000-8000-000000000001", "title": "Zadanie 1", "score": 66.7 },
+        { "taskId": "7a2b0c11-0000-4000-8000-000000000002", "title": "Zadanie 2", "score": 77.8 }
+      ]
     }
   ]
 }
@@ -771,8 +778,8 @@ Oba endpointy wymagają zalogowania i profilu studenta.
     umiejętności (`StudentSkill`) i poziomy deklarowane (0--3).
     Zastępuje całą listę deklaracji. Pusta lista usuwa wszystkie deklaracje.
     Odpowiedź **200** ma ten sam format co GET.
-    Poziom potwierdzony jest wyliczany przez backend z historii ocen;
-    nie ma endpointu pozwalającego ustawić `confirmedLevel`.
+    Wyniki skilli wylicza backend przy zapisie oceny i trzyma w
+    `student_skill_evidence`. Nie ma endpointu, który pozwala je ustawić ręcznie.
 
 ``` json
 {
@@ -866,7 +873,14 @@ wynik % = suma po kryteriach ( waga_i * poziom_i / 3 )
 
 Kryterium bez `skillId` wchodzi do tego wyniku ogólnego i nie jest
 liczone przy żadnej konkretnej umiejętności. Przypisanie skillu nie
-zmienia wzoru.
+zmienia wzoru ogólnego.
+
+Wynik skilla w tym samym zadaniu jest osobny: średnia arytmetyczna
+`poziom / 3 * 100` po kryteriach przypisanych do tego skilla, bez wag,
+zaokrąglona do 2 miejsc. Zapis oceny i te wyniki dzieją się w jednej
+transakcji. Ponowny zapis tej samej aplikacji zastępuje poprzednie
+obserwacje. Zadania ocenione wcześniej, bez przypisania skilli do
+kryteriów, nie dostają wyników wstecz.
 
 gdzie suma wag wynosi 100, a `poziom_i` to wybrany `levelNumber`
 (0--3). Wynik jest zaokrąglany do 2 miejsc po przecinku.

@@ -64,7 +64,7 @@ import { StateMessage } from '../../shared/state-message';
         @if (!isNew()) {
           <section class="logo">
             <h2>Logo firmy</h2>
-            <p class="hint">PNG, JPG lub WebP, maksymalnie 1 MB. Logo widać przy „Wyloguj”, gdy jesteś zalogowany jako rekruter.</p>
+            <p class="hint">PNG, JPG lub WebP, maksymalnie 1 MB. Logo widać w prawym górnym rogu i na kartach ofert.</p>
             @if (companyLogo(); as src) {
               <img class="logo__img" [src]="src" alt="Logo firmy" />
             }

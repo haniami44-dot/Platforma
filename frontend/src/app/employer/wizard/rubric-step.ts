@@ -9,6 +9,7 @@ import {
   CriterionDraft,
   LEVEL_NUMBERS,
   emptyCriterion,
+  missingSkillNames as uncoveredSkillNames,
   toDrafts,
   toRubricRequest,
   validateRubric,
@@ -56,18 +57,34 @@ import {
             <textarea [name]="'description-' + i" rows="2" [ngModel]="c.description" (ngModelChange)="patch(i, { description: $event })"></textarea>
             @if (error(i)?.description; as e) { <em class="err">{{ e }}</em> }
           </label>
-          <label class="field">
-            <span>Umiejętność</span>
-            <select [name]="'skill-' + i" [ngModel]="c.skillId ?? ''" (ngModelChange)="patch(i, { skillId: $event || null })">
-              <option value="">Bez umiejętności (tylko wynik ogólny)</option>
+          <div class="field">
+            <span [id]="'skill-label-' + i">Umiejętność</span>
+            <div class="chips" role="group" [attr.aria-labelledby]="'skill-label-' + i">
+              <button
+                type="button"
+                class="chip"
+                [class.chip--active]="!c.skillId"
+                [attr.aria-pressed]="!c.skillId"
+                (click)="patch(i, { skillId: null })"
+              >
+                Bez umiejętności
+              </button>
               @for (s of task().skills; track s.skillId) {
-                <option [value]="s.skillId">{{ s.name }}</option>
+                <button
+                  type="button"
+                  class="chip"
+                  [class.chip--active]="c.skillId === s.skillId"
+                  [attr.aria-pressed]="c.skillId === s.skillId"
+                  (click)="chooseSkill(i, s.skillId)"
+                >
+                  {{ s.name }}
+                </button>
               }
-            </select>
+            </div>
             @if (unknownSkill(c.skillId)) {
               <em class="err">Ta umiejętność nie należy do tego zadania.</em>
             }
-          </label>
+          </div>
           <div class="levels">
             @for (n of levelNumbers; track n) {
               <label class="field">
@@ -91,6 +108,14 @@ import {
           }
         </div>
       </div>
+
+      @if (missingSkillNames().length > 0) {
+        <p class="msg msg--warn" role="status">
+          Brakuje przypisania umiejętności: {{ missingSkillNames().join(', ') }}. Przed publikacją każda wymagana umiejętność musi być na co najmniej jednym kryterium.
+        </p>
+      } @else if (task().skills.length > 0) {
+        <p class="msg msg--ok" role="status">Każda wymagana umiejętność jest przypisana do co najmniej jednego kryterium.</p>
+      }
 
       @if (submitted() && validation().general; as g) { <p class="msg msg--warn" role="alert">{{ g }}</p> }
       @if (formError(); as message) { <p class="msg msg--err" role="alert">{{ message }}</p> }
@@ -116,6 +141,19 @@ import {
     .suggestions { display: flex; flex-direction: column; gap: 8px; }
     .suggestion-list { display: flex; flex-wrap: wrap; gap: 8px; }
     .hint { margin: 0; color: var(--muted); font-size: 13px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 4px 12px;
+      border: 2px solid var(--blue);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip--active { background: var(--blue); color: #fff; }
     @media (max-width: 640px) { .levels { grid-template-columns: 1fr; } }
   `,
 })
@@ -138,6 +176,7 @@ export class RubricStep implements OnInit {
   ];
   protected readonly criteria = signal<CriterionDraft[]>([]);
   protected readonly validation = computed(() => validateRubric(this.criteria()));
+  protected readonly missingSkillNames = computed(() => uncoveredSkillNames(this.task().skills, this.criteria()));
 
   protected readonly saving = signal(false);
   protected readonly submitted = signal(false);
@@ -156,6 +195,12 @@ export class RubricStep implements OnInit {
   /** Skill zapisany wcześniej, którego nie ma już na liście zadania. */
   protected unknownSkill(skillId: string | null): boolean {
     return !!skillId && !this.task().skills.some((skill) => skill.skillId === skillId);
+  }
+
+  /** Jedno kryterium ma najwyżej jeden skill. Ponowne kliknięcie odznacza wybór. */
+  protected chooseSkill(index: number, skillId: string): void {
+    const current = this.criteria()[index]?.skillId;
+    this.patch(index, { skillId: current === skillId ? null : skillId });
   }
 
   protected patch(index: number, change: Partial<CriterionDraft>): void {

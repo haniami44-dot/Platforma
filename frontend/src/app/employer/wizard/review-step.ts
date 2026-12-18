@@ -11,7 +11,7 @@ import {
   formatFileFormats,
   formatMinutes,
 } from '../../shared/labels';
-import { toDrafts, validateRubric } from './rubric-validation';
+import { missingSkillNames, toDrafts, validateRubric } from './rubric-validation';
 
 /** Krok 4 kreatora: podgląd oferty i zadania, lista wymagań i publikacja (POST /api/offers/{id}/publish). */
 @Component({
@@ -152,9 +152,7 @@ export class ReviewStep {
     const rubricComplete =
       rubric.criteria.length > 0 &&
       rubric.criteria.every((e) => !e.name && !e.description && !e.weight && e.levels.every((l) => !l));
-    const missingSkills = this.task().skills.filter(
-      (skill) => !this.task().rubricPreview.some((criterion) => criterion.skillId === skill.skillId),
-    );
+    const missing = missingSkillNames(this.task().skills, this.task().rubricPreview);
     return [
       { label: 'Oferta ma komplet danych', ok: true },
       { label: 'Zadanie ma opis, treść, limit czasu, format i próg zaliczenia', ok: true },
@@ -162,10 +160,10 @@ export class ReviewStep {
       { label: 'Rubryka ma co najmniej jedno kryterium z nazwą, opisem i 4 opisanymi poziomami', ok: rubricComplete },
       { label: `Suma wag kryteriów wynosi 100% (teraz: ${rubric.total}%)`, ok: rubric.total === 100 },
       {
-        label: missingSkills.length === 0
+        label: missing.length === 0
           ? 'Każda wymagana umiejętność jest przypisana do co najmniej jednego kryterium'
-          : `Przypisz umiejętność do kryterium: ${missingSkills.map((skill) => skill.name).join(', ')}`,
-        ok: missingSkills.length === 0,
+          : `Brakuje przypisania umiejętności: ${missing.join(', ')}.`,
+        ok: missing.length === 0,
       },
       { label: 'Konto firmy jest zatwierdzone', ok: this.approved() },
     ];

@@ -14,6 +14,7 @@ internal static class OfferEndpoints
     {
         var offers = app.MapGroup("/api/offers");
         offers.MapGet("", List);
+        offers.MapGet("/{offerId:guid}/logo", Logo);
         offers.MapGet("/{offerId:guid}", Get);
         offers.MapPost("", Create).RequireAuthorization();
         offers.MapPut("/{offerId:guid}", Update).RequireAuthorization();
@@ -82,7 +83,7 @@ internal static class OfferEndpoints
         }
 
         return await OfferQueries.Paginate(query.WithPreview().OrderByDescending(offer => offer.CreatedAt)
-            .ThenBy(offer => offer.OfferId).WithApplicationCounts(), filter.Page ?? 1, OfferErrors.PageSize(filter.PageSize),
+            .ThenBy(offer => offer.OfferId).WithApplicationCounts(database), filter.Page ?? 1, OfferErrors.PageSize(filter.PageSize),
             OfferResponses.Public, cancellationToken);
     }
 
@@ -91,9 +92,28 @@ internal static class OfferEndpoints
     {
         var viewerId = await OfferQueries.ViewerId(principal, database, cancellationToken);
         var offer = await database.Offers.WithPreview().Where(item => item.OfferId == offerId &&
-            ((item.Status == Offer.Open && !item.Employer.IsDemo) || item.EmployerId == viewerId)).WithApplicationCounts()
+            ((item.Status == Offer.Open && !item.Employer.IsDemo) || item.EmployerId == viewerId)).WithApplicationCounts(database)
             .SingleOrDefaultAsync(cancellationToken);
         return offer is null ? OfferErrors.NotFound() : Results.Ok(OfferResponses.Public(offer));
+    }
+
+    private static async Task<IResult> Logo(
+        Guid offerId, ClaimsPrincipal principal, PlatformaDbContext database, CancellationToken cancellationToken)
+    {
+        var viewerId = await OfferQueries.ViewerId(principal, database, cancellationToken);
+        var employerId = await database.Offers.AsNoTracking()
+            .Where(item => item.OfferId == offerId &&
+                ((item.Status == Offer.Open && !item.Employer.IsDemo) || item.EmployerId == viewerId))
+            .Select(item => (Guid?)item.EmployerId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (employerId is null)
+        {
+            return OfferErrors.NotFound();
+        }
+
+        var logo = await database.EmployerLogos.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.EmployerId == employerId, cancellationToken);
+        return logo is null ? OfferErrors.NotFound() : Results.File(logo.Bytes, logo.ContentType);
     }
 
     private static async Task<IResult> ListOwned(
@@ -120,7 +140,7 @@ internal static class OfferEndpoints
         var query = database.Offers.AsNoTracking().Include(offer => offer.Task)
             .Where(offer => offer.EmployerId == employerId && (status == null || offer.Status == status))
             .OrderByDescending(offer => offer.CreatedAt).ThenBy(offer => offer.OfferId);
-        return await OfferQueries.Paginate(query.WithApplicationCounts(), page ?? 1, OfferErrors.PageSize(pageSize),
+        return await OfferQueries.Paginate(query.WithApplicationCounts(database), page ?? 1, OfferErrors.PageSize(pageSize),
             OfferResponses.Employer, cancellationToken);
     }
 
@@ -284,7 +304,7 @@ internal static class OfferEndpoints
     }
 
     private static Task<OfferWithCounts> LoadPreview(Guid offerId, PlatformaDbContext database, CancellationToken cancellationToken) =>
-        database.Offers.WithPreview().Where(item => item.OfferId == offerId).WithApplicationCounts().SingleAsync(cancellationToken);
+        database.Offers.WithPreview().Where(item => item.OfferId == offerId).WithApplicationCounts(database).SingleAsync(cancellationToken);
 
     private static Task<bool> IsApproved(Guid employerId, PlatformaDbContext database, CancellationToken cancellationToken) =>
         database.Employers.AnyAsync(profile => profile.UserId == employerId && profile.IsApproved, cancellationToken);

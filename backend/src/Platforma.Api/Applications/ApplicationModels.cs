@@ -69,6 +69,20 @@ internal sealed class Evaluation
     public List<CriterionEvaluation> Criteria { get; init; } = [];
 }
 
+/// <summary>
+/// Jedna obserwacja skilla z jednego ocenionego zgłoszenia.
+/// Wynik to średnia kryteriów przypisanych do skilla, bez wag.
+/// </summary>
+internal sealed class StudentSkillEvidence
+{
+    public Guid ApplicationId { get; init; }
+    public Guid SkillId { get; init; }
+    public Guid StudentId { get; init; }
+    public Guid TaskId { get; init; }
+    public decimal Score { get; init; }
+    public DateTime CreatedAt { get; init; }
+}
+
 internal sealed class CriterionEvaluation
 {
     public Guid CriterionEvaluationId { get; init; }

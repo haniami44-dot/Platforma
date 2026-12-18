@@ -1,16 +1,18 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { OfferDto } from '../../core/models/api.models';
+import { CompanyMark } from '../../shared/company-mark';
 import { WORK_DIMENSION_LABELS, WORK_MODE_LABELS, formatMinutes } from '../../shared/labels';
 
 /** Karta oferty na liście (wg ekran_startowy.png). Cała karta jest klikalna (link w tytule). */
 @Component({
   selector: 'app-offer-card',
-  imports: [RouterLink],
+  imports: [RouterLink, CompanyMark],
   template: `
     @let o = offer();
     <article class="card">
-      <div class="card__logo" aria-hidden="true">{{ o.employer.companyName }}</div>
+      <app-company-mark class="card__logo" [name]="o.employer.companyName" [src]="logoSrc()" alt="" />
       <div class="card__body">
         <div class="card__head">
           <div>
@@ -58,22 +60,7 @@ import { WORK_DIMENSION_LABELS, WORK_MODE_LABELS, formatMinutes } from '../../sh
       border-radius: 24px;
       box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
     }
-    .card__logo {
-      flex: none;
-      display: grid;
-      place-items: center;
-      width: 72px;
-      height: 72px;
-      padding: 4px;
-      border-radius: 20px;
-      background: #1c1c1c;
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      text-align: center;
-      overflow: hidden;
-      overflow-wrap: anywhere;
-    }
+    .card__logo { flex: none; width: 72px; height: 72px; border-radius: 20px; font-size: 18px; }
     .card__body { flex: 1; min-width: 0; }
     .card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
     .card:hover { box-shadow: 0 4px 14px rgb(0 0 0 / 14%); }
@@ -104,4 +91,7 @@ export class OfferCard {
   protected readonly modeLabel = computed(() => WORK_MODE_LABELS[this.offer().workMode]);
   protected readonly dimensionLabel = computed(() => WORK_DIMENSION_LABELS[this.offer().workDimension]);
   protected readonly time = computed(() => formatMinutes(this.offer().taskPreview?.timeLimitMinutes ?? 0));
+  protected readonly logoSrc = computed(() =>
+    this.offer().employer.hasLogo ? `${environment.apiUrl}/offers/${this.offer().offerId}/logo` : null,
+  );
 }

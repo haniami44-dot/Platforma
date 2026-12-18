@@ -57,5 +57,16 @@ internal static class ApplicationModelConfiguration
             .HasPrincipalKey(item => new { item.CriterionId, item.CriterionLevelId }).OnDelete(DeleteBehavior.Restrict);
         criterion.HasIndex(item => new { item.EvaluationId, item.CriterionId }).IsUnique();
         criterion.Property(item => item.Comment).HasMaxLength(200);
+
+        var evidence = model.Entity<StudentSkillEvidence>();
+        evidence.ToTable("student_skill_evidence", table => table.HasCheckConstraint(
+            "CK_student_skill_evidence_Score", """ "Score" BETWEEN 0 AND 100 """));
+        evidence.HasKey(item => new { item.ApplicationId, item.SkillId });
+        evidence.Property(item => item.Score).HasPrecision(5, 2);
+        evidence.HasOne<Application>().WithMany().HasForeignKey(item => item.ApplicationId).OnDelete(DeleteBehavior.Restrict);
+        evidence.HasOne<StudentProfile>().WithMany().HasForeignKey(item => item.StudentId).OnDelete(DeleteBehavior.Restrict);
+        evidence.HasOne<RecruitmentTask>().WithMany().HasForeignKey(item => item.TaskId).OnDelete(DeleteBehavior.Restrict);
+        evidence.HasOne<Skill>().WithMany().HasForeignKey(item => item.SkillId).OnDelete(DeleteBehavior.Restrict);
+        evidence.HasIndex(item => new { item.StudentId, item.SkillId });
     }
 }

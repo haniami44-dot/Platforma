@@ -101,6 +101,20 @@ internal static class EvaluationEndpoints
 
         database.Evaluations.Add(evaluation);
         application.Status = Application.ProcessFinished;
+        await database.SkillEvidence.Where(item => item.ApplicationId == application.ApplicationId)
+            .ExecuteDeleteAsync(cancellationToken);
+        var observedAt = evaluation.EvaluatedAt;
+        database.SkillEvidence.AddRange(SkillScores.ForTask(
+            scores.Select(item => (item.Criterion.SkillId, item.Level.LevelNumber))).Select(item =>
+            new StudentSkillEvidence
+            {
+                ApplicationId = application.ApplicationId,
+                SkillId = item.SkillId,
+                StudentId = application.StudentId,
+                TaskId = application.TaskId,
+                Score = item.Score,
+                CreatedAt = observedAt
+            }));
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Results.Created($"/api/submissions/{submissionId}/evaluation", Response(evaluation, task.PassThreshold));
