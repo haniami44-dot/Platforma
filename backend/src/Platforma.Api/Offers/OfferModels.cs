@@ -34,11 +34,13 @@ internal sealed class Category(Guid categoryId, string name, string description)
     public string Description { get; private set; } = description;
 }
 
-internal sealed class Skill(Guid skillId, string name, Guid categoryId)
+internal sealed class Skill(Guid skillId, string name, Guid categoryId, bool isSelectable = true)
 {
     public Guid SkillId { get; private set; } = skillId;
     public string Name { get; private set; } = name;
     public Guid CategoryId { get; private set; } = categoryId;
+    /// <summary>False: skill zostaje w historii, ale nie pojawia się przy nowych ofertach i zadaniach.</summary>
+    public bool IsSelectable { get; private set; } = isSelectable;
 }
 
 internal sealed class RecruitmentTask
@@ -52,6 +54,8 @@ internal sealed class RecruitmentTask
     public string Title { get; set; } = "";
     public string PreliminaryDescription { get; set; } = "";
     public string DetailedDescription { get; set; } = "";
+    /// <summary>Klucz dla oceniającego. Kandydat go nie dostaje.</summary>
+    public string? GraderNote { get; set; }
     public int PassThreshold { get; set; }
     public int TimeLimitMinutes { get; set; }
     public DateTime? Deadline { get; set; }
@@ -62,6 +66,7 @@ internal sealed class RecruitmentTask
     public List<TaskSkill> Skills { get; } = [];
     public List<Application> Applications { get; } = [];
     public List<RubricCriterion> Criteria { get; } = [];
+    public List<TaskMaterial> Materials { get; } = [];
 }
 
 internal sealed class TaskSkill

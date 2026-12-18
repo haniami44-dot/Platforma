@@ -3,7 +3,7 @@ import { Component, DestroyRef, computed, inject, input, output, signal } from '
 import { FormsModule } from '@angular/forms';
 import { toUserMessage } from '../../core/api/api-error';
 import { ApplicationsService } from '../../core/api/applications.service';
-import { ApplicationDetailDto } from '../../core/models/api.models';
+import { ApplicationDetailDto, TaskMaterialDto } from '../../core/models/api.models';
 import { formatCountdown, formatFileFormats, formatFileSize } from '../../shared/labels';
 import { hasProblems, validateSubmission } from './submission-validation';
 
@@ -65,6 +65,16 @@ export class SubmissionForm {
 
   protected size(file: File): string {
     return formatFileSize(file.size);
+  }
+
+  protected sizeOf(bytes: number): string {
+    return formatFileSize(bytes);
+  }
+
+  protected downloadMaterial(file: TaskMaterialDto): void {
+    this.api.downloadMaterial(this.application().applicationId, file).subscribe({
+      error: (err: unknown) => this.serverError.set(toUserMessage(err, 'Nie udało się pobrać materiału.')),
+    });
   }
 
   /** Krok 1: sprawdź poprawność i poproś o potwierdzenie (po wysłaniu nie ma edycji). */

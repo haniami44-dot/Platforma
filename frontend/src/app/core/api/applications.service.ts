@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   ApplicationDetailDto,
@@ -9,6 +9,7 @@ import {
   PagedResult,
   StartApplicationResponse,
   SubmissionDto,
+  TaskMaterialDto,
 } from '../models/api.models';
 
 /** Endpointy aplikacji studenta (API_CONTRACT.md, sekcje 5, 6 i 9). */
@@ -39,6 +40,22 @@ export class ApplicationsService {
   /** Finalne zgłoszenie (multipart/form-data: description, link, files). */
   submit(applicationId: string, form: FormData): Observable<SubmissionDto> {
     return this.http.post<SubmissionDto>(`${this.base}/applications/${applicationId}/submission`, form);
+  }
+
+  /** Materiał wejściowy. Backend oddaje plik dopiero po rozpoczęciu zadania. */
+  downloadMaterial(applicationId: string, material: TaskMaterialDto): Observable<Blob> {
+    return this.http
+      .get(`${this.base}/applications/${applicationId}/materials/${material.materialId}`, { responseType: 'blob' })
+      .pipe(
+        tap((blob) => {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = material.fileName;
+          link.click();
+          URL.revokeObjectURL(url);
+        }),
+      );
   }
 
   submission(applicationId: string): Observable<SubmissionDto> {

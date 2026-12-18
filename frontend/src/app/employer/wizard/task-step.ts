@@ -6,7 +6,8 @@ import { forkJoin } from 'rxjs';
 import { toUserMessage } from '../../core/api/api-error';
 import { DictionariesService } from '../../core/api/dictionaries.service';
 import { OfferManagementService } from '../../core/api/offer-management.service';
-import { FileFormat, SkillDto, TaskOwnerDto, TaskRequest } from '../../core/models/api.models';
+import { FileFormat, SkillDto, TaskMaterialDto, TaskOwnerDto, TaskRequest } from '../../core/models/api.models';
+import { formatFileSize } from '../../shared/labels';
 
 const ALL_FORMATS: FileFormat[] = [
   'pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'zip', 'txt',
@@ -30,22 +31,27 @@ function toLocalInput(iso: string | null): string {
   template: `
     <form class="panel form" (ngSubmit)="save()" novalidate>
       <h2>Zadanie rekrutacyjne</h2>
-      <p class="lead">Jedna oferta ma jedno zadanie. Treść szczegółowa będzie widoczna dla kandydata dopiero po rozpoczęciu zadania.</p>
+      <p class="lead">Jedna oferta ma jedno zadanie. Szablon jest punktem startu i każde pole możesz zmienić. Kandydat zobaczy treść polecenia dopiero po rozpoczęciu.</p>
 
       <label class="field">
-        <span>Tytuł zadania *</span>
+        <span>Nazwa zadania *</span>
         <input name="title" [ngModel]="title()" (ngModelChange)="title.set($event)" />
         @if (fieldError('title'); as e) { <em class="err">{{ e }}</em> }
       </label>
       <label class="field">
-        <span>Opis wstępny (widoczny przed rozpoczęciem) *</span>
+        <span>Kontekst zadania (widoczny przed rozpoczęciem) *</span>
         <textarea name="preliminaryDescription" rows="3" [ngModel]="preliminaryDescription()" (ngModelChange)="preliminaryDescription.set($event)"></textarea>
         @if (fieldError('preliminaryDescription'); as e) { <em class="err">{{ e }}</em> }
       </label>
       <label class="field">
-        <span>Szczegółowa treść zadania (widoczna po rozpoczęciu) *</span>
+        <span>Treść polecenia (widoczna po rozpoczęciu) *</span>
         <textarea name="detailedDescription" rows="6" [ngModel]="detailedDescription()" (ngModelChange)="detailedDescription.set($event)"></textarea>
         @if (fieldError('detailedDescription'); as e) { <em class="err">{{ e }}</em> }
+      </label>
+      <label class="field">
+        <span>Klucz oceny (tylko dla Ciebie)</span>
+        <textarea name="graderNote" rows="3" [ngModel]="graderNote()" (ngModelChange)="graderNote.set($event)"></textarea>
+        <small>Kandydat tego nie zobaczy. Wpisz tu oczekiwane liczby albo fakty, jeśli zadanie ma jednoznaczny wynik.</small>
       </label>
 
       <h3>Warunki wykonania</h3>
@@ -102,6 +108,31 @@ function toLocalInput(iso: string | null): string {
       }
       @if (fieldError('skillIds'); as e) { <em class="err">{{ e }}</em> }
 
+      @if (task(); as current) {
+        <h3>Materiały wejściowe dla kandydata</h3>
+        <p class="hint">CSV, XLSX, PDF, PNG albo JPG. Najwyżej 3 pliki, każdy do 10 MB. Kandydat dostanie je dopiero po rozpoczęciu zadania. To nie są pliki jego rozwiązania.</p>
+        @if (materials().length > 0) {
+          <ul class="materials" aria-label="Materiały wejściowe">
+            @for (file of materials(); track file.materialId) {
+              <li>
+                <button type="button" class="file-link" (click)="downloadMaterial(file)">{{ file.fileName }}</button>
+                <span>{{ fileSize(file.fileSizeBytes) }}</span>
+                <button type="button" (click)="removeMaterial(file)" [attr.aria-label]="'Usuń materiał ' + file.fileName" [disabled]="uploading()">Usuń</button>
+              </li>
+            }
+          </ul>
+        }
+        @if (materials().length < 3) {
+          <label class="field">
+            <span>Dodaj materiał</span>
+            <input type="file" accept=".csv,.xlsx,.pdf,.png,.jpg,.jpeg" (change)="addMaterial($event)" [disabled]="uploading()" />
+          </label>
+        }
+        @if (materialError(); as message) { <p class="msg msg--err" role="alert">{{ message }}</p> }
+      } @else {
+        <p class="hint">Materiały wejściowe dodasz po zapisaniu zadania.</p>
+      }
+
       @if (formError(); as message) { <p class="msg msg--err" role="alert">{{ message }}</p> }
 
       <div class="actions">
@@ -113,6 +144,11 @@ function toLocalInput(iso: string | null): string {
     </form>
   `,
   styleUrl: './wizard-form.scss',
+  styles: `
+    .materials { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; font-weight: 400; }
+    .materials li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .file-link, .materials button { border: 0; background: none; padding: 0; font: inherit; color: var(--blue); cursor: pointer; }
+  `,
 })
 export class TaskStep implements OnInit {
   private readonly api = inject(OfferManagementService);
@@ -132,6 +168,11 @@ export class TaskStep implements OnInit {
   protected readonly title = signal('');
   protected readonly preliminaryDescription = signal('');
   protected readonly detailedDescription = signal('');
+  protected readonly graderNote = signal('');
+  protected readonly materials = signal<TaskMaterialDto[]>([]);
+  protected readonly uploading = signal(false);
+  protected readonly materialError = signal<string | null>(null);
+  protected readonly fileSize = formatFileSize;
   protected readonly timeLimitMinutes = signal<number | null>(null);
   protected readonly deadline = signal('');
   protected readonly passThreshold = signal<number | null>(60);
@@ -145,7 +186,13 @@ export class TaskStep implements OnInit {
 
   protected readonly selectedSkills = computed<SkillDto[]>(() => {
     const all = this.catalog.value()?.skills ?? [];
-    return this.skillIds().map((id) => all.find((s) => s.skillId === id)).filter((s): s is SkillDto => !!s);
+    const owned = this.task()?.skills ?? [];
+    return this.skillIds()
+      .map((id) => all.find((skill) => skill.skillId === id)
+        ?? owned
+          .filter((skill) => skill.skillId === id)
+          .map((skill) => ({ skillId: skill.skillId, name: skill.name, categoryId: '' }))[0])
+      .filter((skill): skill is SkillDto => !!skill);
   });
 
   protected readonly availableGroups = computed(() => {
@@ -160,8 +207,8 @@ export class TaskStep implements OnInit {
   protected readonly errors = computed(() => {
     const e: Record<string, string> = {};
     if (!this.title().trim()) e['title'] = 'Podaj tytuł zadania.';
-    if (!this.preliminaryDescription().trim()) e['preliminaryDescription'] = 'Dodaj opis wstępny.';
-    if (!this.detailedDescription().trim()) e['detailedDescription'] = 'Dodaj szczegółową treść zadania.';
+    if (!this.preliminaryDescription().trim()) e['preliminaryDescription'] = 'Dodaj kontekst zadania.';
+    if (!this.detailedDescription().trim()) e['detailedDescription'] = 'Dodaj treść polecenia.';
     const minutes = this.timeLimitMinutes();
     if (!(typeof minutes === 'number' && Number.isInteger(minutes) && minutes > 0)) {
       e['timeLimitMinutes'] = 'Podaj limit czasu jako dodatnią liczbę minut.';
@@ -184,11 +231,70 @@ export class TaskStep implements OnInit {
     this.title.set(t.title);
     this.preliminaryDescription.set(t.preliminaryDescription);
     this.detailedDescription.set(t.detailedDescription);
+    this.graderNote.set(t.graderNote ?? '');
     this.timeLimitMinutes.set(t.timeLimitMinutes);
     this.deadline.set(toLocalInput(t.deadline));
     this.passThreshold.set(t.passThreshold);
     this.responseFormat.set([...t.responseFormat]);
     this.skillIds.set(t.skills.map((s) => s.skillId));
+    this.api.materials(t.taskId).subscribe({
+      next: (files) => this.materials.set(files),
+      error: (err: unknown) => this.materialError.set(toUserMessage(err, 'Nie udało się wczytać materiałów.')),
+    });
+  }
+
+  protected addMaterial(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const task = this.task();
+    if (!file || !task) return;
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (!extension || !['csv', 'xlsx', 'pdf', 'png', 'jpg', 'jpeg'].includes(extension)) {
+      this.materialError.set('Materiał musi być plikiem CSV, XLSX, PDF, PNG albo JPG.');
+      return;
+    }
+    if (file.size > DEFAULT_MAX_FILE_SIZE) {
+      this.materialError.set('Materiał może mieć najwyżej 10 MB.');
+      return;
+    }
+    this.uploading.set(true);
+    this.materialError.set(null);
+    this.api.uploadMaterial(task.taskId, file).subscribe({
+      next: (saved) => {
+        this.uploading.set(false);
+        this.materials.update((list) => [...list, saved]);
+      },
+      error: (err: unknown) => {
+        this.uploading.set(false);
+        this.materialError.set(toUserMessage(err, 'Nie udało się dodać materiału.'));
+      },
+    });
+  }
+
+  protected removeMaterial(file: TaskMaterialDto): void {
+    const task = this.task();
+    if (!task) return;
+    this.uploading.set(true);
+    this.materialError.set(null);
+    this.api.deleteMaterial(task.taskId, file.materialId).subscribe({
+      next: () => {
+        this.uploading.set(false);
+        this.materials.update((list) => list.filter((item) => item.materialId !== file.materialId));
+      },
+      error: (err: unknown) => {
+        this.uploading.set(false);
+        this.materialError.set(toUserMessage(err, 'Nie udało się usunąć materiału.'));
+      },
+    });
+  }
+
+  protected downloadMaterial(file: TaskMaterialDto): void {
+    const task = this.task();
+    if (!task) return;
+    this.api.downloadMaterial(task.taskId, file).subscribe({
+      error: (err: unknown) => this.materialError.set(toUserMessage(err, 'Nie udało się pobrać materiału.')),
+    });
   }
 
   protected toggleFormat(format: FileFormat): void {
@@ -228,6 +334,7 @@ export class TaskStep implements OnInit {
       responseFormat: this.responseFormat(),
       maxFileSizeBytes: existing?.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE,
       skillIds: this.skillIds(),
+      graderNote: this.graderNote().trim() || null,
     };
     this.saving.set(true);
     (existing ? this.api.updateTask(existing.taskId, request) : this.api.createTask(this.offerId(), request)).subscribe({

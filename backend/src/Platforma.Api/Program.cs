@@ -130,6 +130,8 @@ app.MapGet("/api/users/me", UserEndpoints.GetMe).RequireAuthorization();
 ProfileEndpoints.Map(app);
 OfferEndpoints.Map(app);
 TaskEndpoints.Map(app);
+TaskTemplateEndpoints.Map(app);
+TaskMaterialEndpoints.Map(app);
 CatalogEndpoints.Map(app);
 ApplicationEndpoints.Map(app);
 SubmissionEndpoints.Map(app);

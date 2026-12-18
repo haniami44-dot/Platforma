@@ -46,6 +46,7 @@
   &--off { opacity: 0.5; cursor: not-allowed; }
 }
 
+.file-link { border: 0; background: none; padding: 0; color: var(--blue); font: inherit; font-weight: 600; cursor: pointer; }
 .files {
   margin: 4px 0 0;
   padding: 0;

@@ -208,6 +208,7 @@ internal static class ApplicationEndpoints
         }
 
         var application = await database.Applications.AsNoTracking().VisibleTo(accountId.Value).WithSummary()
+            .Include(item => item.Task).ThenInclude(task => task.Materials)
             .SingleOrDefaultAsync(item => item.ApplicationId == applicationId, cancellationToken);
         return application is null ? OfferErrors.NotFound() : Results.Ok(ApplicationResponses.Detail(application));
     }

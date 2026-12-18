@@ -25,7 +25,11 @@ internal static class ApplicationResponses
             item.Task.PreliminaryDescription, item.Task.TimeLimitMinutes, item.Task.Deadline,
             item.Task.ResponseFormat, item.Task.MaxFileSizeBytes, RecruitmentTask.MaxFiles, item.Task.PassThreshold
         },
-        DetailedDescription = item.StartedAt is null ? null : item.Task.DetailedDescription
+        DetailedDescription = item.StartedAt is null ? null : item.Task.DetailedDescription,
+        Materials = item.StartedAt is null
+            ? []
+            : item.Task.Materials.OrderBy(file => file.UploadedAt).ThenBy(file => file.MaterialId)
+                .Select(file => new { file.MaterialId, file.FileName, file.ContentType, file.FileSizeBytes })
     };
 
     public static object Employer(Application item) => new

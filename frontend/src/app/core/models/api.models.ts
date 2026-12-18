@@ -118,11 +118,53 @@ export interface TaskRequest {
   responseFormat: FileFormat[];
   maxFileSizeBytes: number;
   skillIds: string[];
+  /** Klucz oceny. Puste lub brak oznacza, że pracodawca go nie podał. Kandydat go nie dostaje. */
+  graderNote?: string | null;
 }
 
 /** Zadanie widziane przez właściciela: podgląd + szczegółowa treść. */
 export interface TaskOwnerDto extends TaskPreviewDto {
   detailedDescription: string;
+  graderNote?: string | null;
+}
+
+export interface TaskMaterialDto {
+  materialId: string;
+  fileName: string;
+  contentType: string;
+  fileSizeBytes: number;
+}
+
+export interface TaskTemplateCriterionDto {
+  name: string;
+  description: string;
+  weight: number;
+  sortOrder: number;
+  skillId: string | null;
+  skillName: string | null;
+  useChosenLanguage: boolean;
+  levels: { levelNumber: number; description: string }[];
+}
+
+export interface TaskTemplateDto {
+  templateId: string;
+  categoryName: string;
+  title: string;
+  context: string;
+  instructions: string;
+  graderNote: string | null;
+  timeLimitMinutes: number;
+  passThreshold: number;
+  responseFormat: FileFormat[];
+  choosesLanguage: boolean;
+  skills: { skillId: string; name: string }[];
+  criteria: TaskTemplateCriterionDto[];
+  files: { fileName: string; contentType: string; fileSizeBytes: number }[];
+}
+
+export interface TaskTemplateCatalogDto {
+  templates: TaskTemplateDto[];
+  languages: { skillId: string; name: string }[];
 }
 
 export interface RubricCriterionRequest {
@@ -330,6 +372,8 @@ export interface ApplicationDetailDto extends ApplicationSummaryDto {
   };
   /** null dopóki status = NotStarted. */
   detailedDescription: string | null;
+  /** Puste przed rozpoczęciem. Po starcie: materiały przygotowane przez pracodawcę. */
+  materials?: TaskMaterialDto[];
 }
 
 export interface StartApplicationResponse {

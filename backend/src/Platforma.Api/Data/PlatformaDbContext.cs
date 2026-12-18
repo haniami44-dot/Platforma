@@ -16,6 +16,9 @@ public sealed class PlatformaDbContext(DbContextOptions<PlatformaDbContext> opti
     internal DbSet<RecruitmentTask> Tasks => Set<RecruitmentTask>();
     internal DbSet<Category> Categories => Set<Category>();
     internal DbSet<Skill> Skills => Set<Skill>();
+    internal DbSet<TaskTemplate> TaskTemplates => Set<TaskTemplate>();
+    internal DbSet<TaskTemplateFile> TaskTemplateFiles => Set<TaskTemplateFile>();
+    internal DbSet<TaskMaterial> TaskMaterials => Set<TaskMaterial>();
     internal DbSet<StudentSkill> StudentSkills => Set<StudentSkill>();
     internal DbSet<Application> Applications => Set<Application>();
     internal DbSet<Submission> Submissions => Set<Submission>();

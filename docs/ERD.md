@@ -176,7 +176,7 @@ erDiagram
         uuid SkillId PK
         uuid CategoryId FK
         string Name
-        string Description
+        bool IsSelectable
     }
     STUDENT_SKILL {
         uuid StudentId PK,FK
@@ -340,6 +340,12 @@ Jedno zadanie przypisane do jednej oferty.
 -   `PreliminaryDescription` jest widoczna przed rozpoczęciem.
     `DetailedDescription` backend udostępnia dopiero po rozpoczęciu
     aplikacji.
+-   `GraderNote` to klucz oceny widoczny tylko dla właściciela zadania.
+-   `TASK_MATERIAL` i `TASK_MATERIAL_CONTENT` to pliki wejściowe
+    pracodawcy. Kandydat pobiera je po rozpoczęciu zadania. Pliki
+    rozwiązania zostają w `ATTACHMENT`.
+-   `TASK_TEMPLATE` to katalog startowy. Użycie szablonu kopiuje treść
+    do `TASK`, rubryki i materiałów. Szablon nie jest osobnym zadaniem.
 
 ### CATEGORY i SKILL
 
@@ -347,6 +353,7 @@ Jedno zadanie przypisane do jednej oferty.
 
 -   `SKILL.Name` jest wymagane.
 -   Unikalność: `(CategoryId, Name)`.
+-   `IsSelectable = false` wycofuje umiejętność z wyboru przy nowych zadaniach. Wiersz i dotychczasowe powiązania zostają.
 
 ### STUDENT_SKILL
 

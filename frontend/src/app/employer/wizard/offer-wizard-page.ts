@@ -11,6 +11,7 @@ import { OfferStep } from './offer-step';
 import { ReviewStep } from './review-step';
 import { RubricStep } from './rubric-step';
 import { TaskStep } from './task-step';
+import { TemplateStep } from './template-step';
 
 type Step = 1 | 2 | 3 | 4;
 
@@ -21,7 +22,7 @@ type Step = 1 | 2 | 3 | 4;
  */
 @Component({
   selector: 'app-offer-wizard-page',
-  imports: [RouterLink, StateMessage, OfferStep, TaskStep, RubricStep, ReviewStep],
+  imports: [RouterLink, StateMessage, OfferStep, TaskStep, TemplateStep, RubricStep, ReviewStep],
   template: `
     <a class="back-link" routerLink="/panel">← Wróć do panelu</a>
     <h1>{{ offerId() ? 'Edycja oferty' : 'Nowa oferta' }}</h1>
@@ -56,7 +57,11 @@ type Step = 1 | 2 | 3 | 4;
       @switch (step()) {
         @case (1) { <app-offer-step [offer]="offer()" (saved)="onOfferSaved($event)" /> }
         @case (2) {
-          <app-task-step [offerId]="offer()!.offerId" [task]="task()" (saved)="onTaskSaved($event)" (back)="step.set(1)" />
+          @if (!task() && !ownTask()) {
+            <app-template-step [offerId]="offer()!.offerId" (applied)="onTemplateApplied($event)" (custom)="ownTask.set(true)" (back)="step.set(1)" />
+          } @else {
+            <app-task-step [offerId]="offer()!.offerId" [task]="task()" (saved)="onTaskSaved($event)" (back)="leaveTask()" />
+          }
         }
         @case (3) {
           <app-rubric-step [task]="task()!" (saved)="onRubricSaved($event)" (back)="step.set(2)" />
@@ -100,6 +105,8 @@ export class OfferWizardPage implements OnInit {
   protected readonly task = signal<TaskOwnerDto | null>(null);
   protected readonly step = signal<Step>(1);
   protected readonly approved = signal(true);
+  /** Puste zadanie zamiast katalogu szablonów. Po zapisie zadania wybór znika. */
+  protected readonly ownTask = signal(false);
   /** Oferta nie jest szkicem, więc nie można jej edytować w kreatorze. */
   protected readonly locked = computed(() => !!this.offer() && this.offer()!.status !== 'Draft');
 
@@ -160,6 +167,16 @@ export class OfferWizardPage implements OnInit {
   protected onOfferSaved(offer: OfferDto): void {
     this.offer.set(offer);
     this.step.set(2);
+  }
+
+  protected onTemplateApplied(task: TaskOwnerDto): void {
+    this.task.set(task);
+    this.ownTask.set(false);
+  }
+
+  protected leaveTask(): void {
+    if (this.task()) this.step.set(1);
+    else this.ownTask.set(false);
   }
 
   protected onTaskSaved(task: TaskOwnerDto): void {

@@ -1,6 +1,19 @@
 import { HttpParams } from '@angular/common/http';
 import { MOCK_CATEGORIES, MOCK_OFFERS, MOCK_SKILLS, queryOffers } from './mock-data';
 
+describe('katalog MVP', () => {
+  it('zostawia dotychczasowe identyfikatory i nie pokazuje wycofanych skilli', () => {
+    const id = (n: number) => `50000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    expect(MOCK_SKILLS.find((skill) => skill.name === 'Python')?.skillId).toBe(id(1));
+    expect(MOCK_SKILLS.find((skill) => skill.name === 'Python - analiza danych')?.skillId).toBe(id(82));
+    expect(MOCK_SKILLS.find((skill) => skill.name === 'Power BI')?.categoryId).toBe('c0000000-0000-4000-8000-000000000005');
+    expect(MOCK_SKILLS.some((skill) => skill.name === '.NET' || skill.name === 'Kreatywność' || skill.name === 'Kampanie marketingowe')).toBe(false);
+    expect(MOCK_CATEGORIES.map((category) => category.name)).not.toContain('Finanse, księgowość, bankowość');
+    expect(MOCK_CATEGORIES.map((category) => category.name)).toContain('Języki obce');
+    expect(MOCK_SKILLS.filter((skill) => skill.categoryId.endsWith('000000000008')).length).toBe(7);
+  });
+});
+
 describe('queryOffers (Mock API)', () => {
   it('zwraca stronicowaną listę, najnowsze oferty pierwsze', () => {
     const r = queryOffers(new HttpParams().set('pageSize', 3));

@@ -473,11 +473,44 @@ Aktualizuje zadanie należące do pracodawcy (te same pola co `POST`).
 Edycja po opublikowaniu jest zablokowana, jeśli istnieją aplikacje
 (`409 INVALID_APPLICATION_STATE`).
 
-### Szablony zadań --- po MVP
+### Szablony zadań
 
--   `GET /api/task-templates`, `GET /api/task-templates/{templateId}` ---
-    opcjonalne; nie są częścią pierwszego przepływu. Na start szablony
-    mogą być danymi seed.
+Szablon kopiuje się do zwykłego zadania, rubryki i materiałów wejściowych.
+Po skopiowaniu edycja idzie istniejącymi `PUT /api/tasks/{taskId}` i
+`PUT /api/tasks/{taskId}/rubric`. Jedna oferta nadal ma jedno zadanie.
+
+### `GET /api/task-templates`
+
+Tylko zalogowany pracodawca. Zwraca `{ templates, languages }`.
+`languages` to umiejętności z kategorii „Języki obce” dostępne w katalogu.
+`graderNote` jest kluczem oceny i nie trafia do kandydata.
+
+### `POST /api/offers/{offerId}/task/from-template`
+
+``` json
+{ "templateId": "70000000-0000-4000-8000-000000000012", "languageSkillId": null }
+```
+
+Dla szablonu językowego `languageSkillId` jest wymagane i musi być
+umiejętnością z katalogu języków. Wtedy kryteria językowe dostają ten
+`SkillId`. Gdy oferta ma już zadanie: `409 TASK_ALREADY_EXISTS`.
+**201** ma ten sam kształt co utworzenie zadania.
+
+### Materiały wejściowe
+
+Osobno od plików rozwiązania. CSV, XLSX, PDF, PNG albo JPG. Najwyżej 3
+pliki, każdy do 10 MB. Kandydat dostaje je dopiero po `POST .../start`.
+
+-   `GET /api/tasks/{taskId}/materials` — właściciel zadania.
+-   `POST /api/tasks/{taskId}/materials` — multipart, pole `file`.
+-   `GET` i `DELETE /api/tasks/{taskId}/materials/{materialId}`.
+-   `GET /api/applications/{applicationId}/materials/{materialId}` —
+    dopiero gdy aplikacja jest rozpoczęta.
+-   `GET /api/applications/{applicationId}` dodaje `materials`. Przed
+    startem tablica jest pusta.
+
+`TaskRequest` może mieć opcjonalne `graderNote`. Puste zapisuje się jako
+null. Pole wraca tylko właścicielowi zadania, razem z `detailedDescription`.
 
 ## 5. Aplikacje i rozpoczęcie zadania
 
@@ -601,7 +634,8 @@ będącego właścicielem oferty.
 **`detailedDescription` jest `null` (lub pominięte), dopóki aplikacja ma
 status `NotStarted`.** Backend zwraca ją studentowi dopiero po
 `POST .../start`. `endsAt` pozwala odtworzyć licznik czasu po
-odświeżeniu strony.
+odświeżeniu strony. `materials` przed startem jest pustą tablicą. Po
+starcie zawiera nazwy plików wejściowych pracodawcy.
 
 ### `POST /api/applications/{applicationId}/start`
 
@@ -716,7 +750,7 @@ nieautoryzowanych URL-i do plików.
 
 ### `GET /api/categories`
 
-**200** --- lista kategorii (bez paginacji).
+**200** --- kategorie, które mają co najmniej jedną umiejętność dostępną przy nowym zadaniu (bez paginacji). Kategorie bez takiej umiejętności zostają w bazie, ale nie wracają na tej liście.
 
 ``` json
 {
@@ -728,8 +762,8 @@ nieautoryzowanych URL-i do plików.
 
 ### `GET /api/skills`
 
-Lista umiejętności. Obsługuje `categoryId` i `search`. **200** (bez
-paginacji):
+Umiejętności dostępne przy tworzeniu nowego zadania. Obsługuje `categoryId` i `search`. **200** (bez
+paginacji). Umiejętności wycofane z katalogu MVP nie są na tej liście, ale ich wiersze i powiązania (zadania, rubryki, deklaracje, wyniki) zostają. Zapis nowego zadania z taką umiejętnością jest odrzucany. Zapis istniejącego zadania może ją zachować, jeśli już do niego należy.
 
 ``` json
 {
@@ -1093,6 +1127,7 @@ zaproszenia do kolejnego etapu.
 | Maks. rozmiar jednego pliku    | domyślnie 10 MB (`maxFileSizeBytes` zadania)         |
 | Dozwolone formaty              | `pdf`, `docx`, `xlsx`, `pptx`, `png`, `jpg`, `zip`, `txt`, `py`, `cs`, `java`, `js`, `ts`, `sql`, `ipynb`, `csv`, `md`, `json` (w ramach `Task.responseFormat`). Bez plików wykonywalnych. |
 | Dodatkowo                      | link (`link`), odpowiedź tekstowa (`description`)    |
+| Materiały wejściowe pracodawcy | osobno od rozwiązania: `csv`, `xlsx`, `pdf`, `png`, `jpg`; 3 pliki, 10 MB |
 | Wymagane                       | co najmniej jedno z: plik, link, tekst               |
 | Edycja po wysłaniu             | niedozwolona                                         |
 

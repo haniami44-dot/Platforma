@@ -269,6 +269,16 @@ internal static class DemoAccess
 
         if (taskIds.Count > 0)
         {
+            var materialIds = await database.TaskMaterials.Where(item => taskIds.Contains(item.TaskId))
+                .Select(item => item.MaterialId).ToListAsync(cancellationToken);
+            if (materialIds.Count > 0)
+            {
+                await database.Set<TaskMaterialContent>().Where(item => materialIds.Contains(item.MaterialId))
+                    .ExecuteDeleteAsync(cancellationToken);
+                await database.TaskMaterials.Where(item => materialIds.Contains(item.MaterialId))
+                    .ExecuteDeleteAsync(cancellationToken);
+            }
+
             await database.Set<TaskSkill>().Where(item => taskIds.Contains(item.TaskId)).ExecuteDeleteAsync(cancellationToken);
             await database.Tasks.Where(item => taskIds.Contains(item.TaskId)).ExecuteDeleteAsync(cancellationToken);
         }

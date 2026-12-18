@@ -15,6 +15,20 @@
   <p class="text">{{ a.detailedDescription }}</p>
 </section>
 
+@if ((a.materials ?? []).length > 0) {
+  <section class="section">
+    <h2>Materiały do zadania</h2>
+    <ul class="files">
+      @for (file of a.materials ?? []; track file.materialId) {
+        <li>
+          <button type="button" class="file-link" (click)="downloadMaterial(file)">{{ file.fileName }}</button>
+          <span>{{ sizeOf(file.fileSizeBytes) }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
 <form class="section" (ngSubmit)="review()" novalidate>
   <h2>Twoje rozwiązanie</h2>
   <p class="hint">

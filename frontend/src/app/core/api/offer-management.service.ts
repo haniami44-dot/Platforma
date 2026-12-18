@@ -1,14 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   OfferDto,
   OfferRequest,
   RubricCriterionPreviewDto,
   RubricRequest,
+  TaskMaterialDto,
   TaskOwnerDto,
   TaskRequest,
+  TaskTemplateCatalogDto,
 } from '../models/api.models';
 
 /**
@@ -57,6 +59,38 @@ export class OfferManagementService {
     return this.http.put<TaskOwnerDto>(`${this.api}/tasks/${taskId}`, request);
   }
 
+  templates(): Observable<TaskTemplateCatalogDto> {
+    return this.http.get<TaskTemplateCatalogDto>(`${this.api}/task-templates`);
+  }
+
+  /** Kopiuje szablon do zwykłego zadania tej oferty. Szablon zostaje w katalogu. */
+  applyTemplate(offerId: string, templateId: string, languageSkillId: string | null): Observable<TaskOwnerDto> {
+    return this.http.post<TaskOwnerDto>(`${this.api}/offers/${offerId}/task/from-template`, {
+      templateId,
+      languageSkillId,
+    });
+  }
+
+  materials(taskId: string): Observable<TaskMaterialDto[]> {
+    return this.http.get<TaskMaterialDto[]>(`${this.api}/tasks/${taskId}/materials`);
+  }
+
+  uploadMaterial(taskId: string, file: File): Observable<TaskMaterialDto> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<TaskMaterialDto>(`${this.api}/tasks/${taskId}/materials`, body);
+  }
+
+  deleteMaterial(taskId: string, materialId: string): Observable<void> {
+    return this.http.delete<void>(`${this.api}/tasks/${taskId}/materials/${materialId}`);
+  }
+
+  downloadMaterial(taskId: string, material: TaskMaterialDto): Observable<Blob> {
+    return this.http
+      .get(`${this.api}/tasks/${taskId}/materials/${material.materialId}`, { responseType: 'blob' })
+      .pipe(tap((blob) => saveBlob(blob, material.fileName)));
+  }
+
   /** Zastępuje całą rubrykę zadania. */
   saveRubric(taskId: string, request: RubricRequest): Observable<{ taskId: string; criteria: RubricCriterionPreviewDto[] }> {
     return this.http.put<{ taskId: string; criteria: RubricCriterionPreviewDto[] }>(
@@ -64,4 +98,13 @@ export class OfferManagementService {
       request,
     );
   }
+}
+
+function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
 }

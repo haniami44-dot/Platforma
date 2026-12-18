@@ -1,4 +1,5 @@
 ﻿import { HttpErrorResponse } from '@angular/common/http';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toUserMessage } from '../../core/api/api-error';
@@ -65,9 +66,29 @@ import { missingSkillNames, toDrafts, validateRubric } from './rubric-validation
           @for (s of task().skills; track s.skillId) { <li class="pill">{{ s.name }}</li> }
         </ul>
         <details>
-          <summary>Szczegółowa treść (kandydat zobaczy ją dopiero po rozpoczęciu zadania)</summary>
+          <summary>Treść polecenia (kandydat zobaczy ją dopiero po rozpoczęciu zadania)</summary>
           <p class="text">{{ task().detailedDescription }}</p>
         </details>
+        @if (task().graderNote) {
+          <h3>Klucz oceny</h3>
+          <p class="muted">Widoczny tylko dla Ciebie.</p>
+          <p class="text">{{ task().graderNote }}</p>
+        }
+        <h3>Materiały wejściowe</h3>
+        @if (materials.isLoading()) {
+          <p class="muted">Ładowanie materiałów…</p>
+        } @else if (materials.error()) {
+          <p class="muted">Nie udało się wczytać listy materiałów.</p>
+        } @else if ((materials.value() ?? []).length === 0) {
+          <p class="muted">Brak materiałów. Kandydat rozwiązuje zadanie na podstawie treści.</p>
+        } @else {
+          <ul class="facts">
+            @for (file of materials.value(); track file.materialId) {
+              <li>{{ file.fileName }}</li>
+            }
+          </ul>
+          <p class="muted">Kandydat dostanie te pliki po rozpoczęciu zadania.</p>
+        }
       </article>
 
       <article class="panel block" aria-labelledby="rubric-title">
@@ -79,7 +100,7 @@ import { missingSkillNames, toDrafts, validateRubric } from './rubric-validation
             @for (c of task().rubricPreview; track c.criterionId) {
               <li>
                 <strong>{{ c.name }}</strong> <span class="weight">{{ c.weight }}%</span>
-                @if (skillName(c.skillId); as name) { <span class="weight">{{ name }}</span> }
+                <span class="weight">{{ skillName(c.skillId) ? 'Ocenia: ' + skillName(c.skillId) : 'Tylko wynik ogólny' }}</span>
                 <p class="muted">{{ c.description }}</p>
                 <ol start="0">
                   @for (l of c.levels; track l.levelNumber) { <li>{{ l.description }}</li> }
@@ -124,6 +145,10 @@ import { missingSkillNames, toDrafts, validateRubric } from './rubric-validation
 })
 export class ReviewStep {
   private readonly api = inject(OfferManagementService);
+  protected readonly materials = rxResource({
+    params: () => this.task().taskId,
+    stream: ({ params }) => this.api.materials(params),
+  });
 
   readonly offer = input.required<OfferDto>();
   readonly task = input.required<TaskOwnerDto>();

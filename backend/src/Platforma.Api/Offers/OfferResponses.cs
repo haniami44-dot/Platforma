@@ -14,7 +14,8 @@ internal sealed record TaskPreview(
     int PassThreshold,
     IEnumerable<SkillSummary> Skills,
     IEnumerable<CriterionResponse> RubricPreview,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DetailedDescription);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DetailedDescription,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GraderNote);
 
 internal sealed record SkillSummary(Guid SkillId, string Name);
 
@@ -61,7 +62,8 @@ internal static class OfferResponses
         task.ResponseFormat, task.MaxFileSizeBytes, RecruitmentTask.MaxFiles, task.PassThreshold,
         task.Skills.OrderBy(item => item.Skill.Name).Select(item => new SkillSummary(item.SkillId, item.Skill.Name)),
         Criteria(task, includeLevelIds: false),
-        includeDetailedDescription ? task.DetailedDescription : null);
+        includeDetailedDescription ? task.DetailedDescription : null,
+        includeDetailedDescription ? task.GraderNote : null);
 
     public static IEnumerable<CriterionResponse> Criteria(RecruitmentTask task, bool includeLevelIds) =>
         task.Criteria.OrderBy(item => item.SortOrder).ThenBy(item => item.CriterionId).Select(item =>

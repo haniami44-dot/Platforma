@@ -66,7 +66,7 @@ internal static class TaskEndpoints
             return Results.Conflict(new ApiError("TASK_ALREADY_EXISTS", "Oferta ma już zadanie."));
         }
 
-        var errors = await Validate(request, database, cancellationToken);
+        var errors = await Validate(request, database, [], cancellationToken);
         if (errors.Count > 0)
         {
             return OfferErrors.Validation(errors);
@@ -105,7 +105,11 @@ internal static class TaskEndpoints
             return OfferErrors.InvalidState("Zadanie ma już aplikacje i nie można go edytować.");
         }
 
-        var errors = await Validate(request, database, cancellationToken);
+        var keptSkillIds = await database.Tasks.AsNoTracking()
+            .Where(item => item.TaskId == taskId)
+            .SelectMany(item => item.Skills.Select(skill => skill.SkillId))
+            .ToListAsync(cancellationToken);
+        var errors = await Validate(request, database, keptSkillIds, cancellationToken);
         if (errors.Count > 0)
         {
             return OfferErrors.Validation(errors);
@@ -207,7 +211,8 @@ internal static class TaskEndpoints
         Results.Ok(new { task.TaskId, Criteria = OfferResponses.Criteria(task, includeLevelIds) });
 
     private static async Task<Dictionary<string, string[]>> Validate(
-        TaskRequest request, PlatformaDbContext database, CancellationToken cancellationToken)
+        TaskRequest request, PlatformaDbContext database, IReadOnlyCollection<Guid> keptSkillIds,
+        CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         OfferErrors.Require(errors, "title", request.Title);
@@ -236,10 +241,20 @@ internal static class TaskEndpoints
         }
 
         var skillIds = (request.SkillIds ?? []).Distinct().ToArray();
-        if (skillIds.Length > 0 &&
-            await database.Skills.CountAsync(skill => skillIds.Contains(skill.SkillId), cancellationToken) != skillIds.Length)
+        if (skillIds.Length > 0)
         {
-            errors["skillIds"] = ["Niektóre umiejętności nie istnieją."];
+            var known = await database.Skills.AsNoTracking()
+                .Where(skill => skillIds.Contains(skill.SkillId))
+                .Select(skill => new { skill.SkillId, skill.IsSelectable })
+                .ToListAsync(cancellationToken);
+            if (known.Count != skillIds.Length)
+            {
+                errors["skillIds"] = ["Niektóre umiejętności nie istnieją."];
+            }
+            else if (known.Any(skill => !skill.IsSelectable && !keptSkillIds.Contains(skill.SkillId)))
+            {
+                errors["skillIds"] = ["Wybrane umiejętności nie są dostępne w katalogu."];
+            }
         }
 
         var levels = request.RequiredLevels ?? [];
@@ -258,6 +273,7 @@ internal static class TaskEndpoints
         task.Title = request.Title!.Trim();
         task.PreliminaryDescription = request.PreliminaryDescription!.Trim();
         task.DetailedDescription = request.DetailedDescription!.Trim();
+        task.GraderNote = string.IsNullOrWhiteSpace(request.GraderNote) ? null : request.GraderNote.Trim();
         task.PassThreshold = request.PassThreshold!.Value;
         task.TimeLimitMinutes = request.TimeLimitMinutes!.Value;
         task.Deadline = request.Deadline?.UtcDateTime;
@@ -326,7 +342,7 @@ internal static class TaskEndpoints
 internal sealed record TaskRequest(
     string? Title, string? PreliminaryDescription, string? DetailedDescription, int? PassThreshold,
     int? TimeLimitMinutes, DateTimeOffset? Deadline, string[]? ResponseFormat, long? MaxFileSizeBytes,
-    Guid[]? SkillIds, RequiredSkillLevel?[]? RequiredLevels);
+    Guid[]? SkillIds, RequiredSkillLevel?[]? RequiredLevels, string? GraderNote = null);
 
 internal sealed record RequiredSkillLevel(Guid SkillId, int? RequiredLevel);
 internal sealed record RubricRequest(CriterionRequest?[]? Criteria);
