@@ -1,10 +1,11 @@
-import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { toUserMessage } from '../../core/api/api-error';
 import { OfferManagementService } from '../../core/api/offer-management.service';
 import { RubricCriterionPreviewDto, TaskOwnerDto } from '../../core/models/api.models';
 import { LevelHint } from '../../shared/level-hint';
+import { WizardDrafts } from './wizard-drafts';
 import {
   CriterionDraft,
   LEVEL_NUMBERS,
@@ -157,7 +158,10 @@ import {
     @media (max-width: 640px) { .levels { grid-template-columns: 1fr; } }
   `,
 })
-export class RubricStep implements OnInit {
+export class RubricStep implements OnInit, OnDestroy {
+  private readonly drafts = inject(WizardDrafts);
+  private baseline: CriterionDraft[] = [];
+  private persisted = false;
   private readonly api = inject(OfferManagementService);
 
   readonly task = input.required<TaskOwnerDto>();
@@ -184,7 +188,20 @@ export class RubricStep implements OnInit {
 
   ngOnInit(): void {
     const existing = toDrafts(this.task().rubricPreview);
-    this.criteria.set(existing.length > 0 ? existing : [emptyCriterion()]);
+    this.baseline = existing.length > 0 ? existing : [emptyCriterion()];
+    const draft = this.drafts.rubric;
+    this.criteria.set(draft?.taskId === this.task().taskId
+      ? draft.criteria.map((criterion) =>
+          this.unknownSkill(criterion.skillId) ? { ...criterion, skillId: null } : criterion)
+      : this.baseline);
+  }
+
+  ngOnDestroy(): void {
+    if (this.persisted) return;
+    const criteria = this.criteria();
+    this.drafts.rubric = JSON.stringify(criteria) === JSON.stringify(this.baseline)
+      ? null
+      : { taskId: this.task().taskId, criteria };
   }
 
   /** Błędy kryterium widoczne dopiero po pierwszej próbie zapisu. */
@@ -249,6 +266,8 @@ export class RubricStep implements OnInit {
     this.saving.set(true);
     this.api.saveRubric(this.task().taskId, toRubricRequest(this.criteria())).subscribe({
       next: (rubric) => {
+        this.persisted = true;
+        this.drafts.rubric = null;
         this.saving.set(false);
         this.saved.emit(rubric.criteria);
       },

@@ -12,6 +12,7 @@ import { ReviewStep } from './review-step';
 import { RubricStep } from './rubric-step';
 import { TaskStep } from './task-step';
 import { TemplateStep } from './template-step';
+import { WizardDrafts } from './wizard-drafts';
 
 type Step = 1 | 2 | 3 | 4;
 
@@ -22,6 +23,7 @@ type Step = 1 | 2 | 3 | 4;
  */
 @Component({
   selector: 'app-offer-wizard-page',
+  providers: [WizardDrafts],
   imports: [RouterLink, StateMessage, OfferStep, TaskStep, TemplateStep, RubricStep, ReviewStep],
   template: `
     <a class="back-link" routerLink="/panel">← Wróć do panelu</a>
@@ -55,12 +57,13 @@ type Step = 1 | 2 | 3 | 4;
       </ol>
 
       @switch (step()) {
-        @case (1) { <app-offer-step [offer]="offer()" (saved)="onOfferSaved($event)" /> }
+        @case (1) { <app-offer-step [offer]="offer()" [task]="task()" (saved)="onOfferSaved($event)" /> }
         @case (2) {
           @if (!task() && !ownTask()) {
             <app-template-step [offerId]="offer()!.offerId" (applied)="onTemplateApplied($event)" (custom)="ownTask.set(true)" (back)="step.set(1)" />
           } @else {
-            <app-task-step [offerId]="offer()!.offerId" [task]="task()" (saved)="onTaskSaved($event)" (back)="leaveTask()" />
+            <app-task-step [offerId]="offer()!.offerId" [draftSkillIds]="offer()!.draftSkillIds ?? []"
+              [task]="task()" (saved)="onTaskSaved($event)" (back)="leaveTask()" />
           }
         }
         @case (3) {
@@ -85,6 +88,7 @@ type Step = 1 | 2 | 3 | 4;
   `,
 })
 export class OfferWizardPage implements OnInit {
+  private readonly drafts = inject(WizardDrafts);
   private readonly offers = inject(OffersService);
   private readonly management = inject(OfferManagementService);
   private readonly employers = inject(EmployersService);
@@ -166,16 +170,21 @@ export class OfferWizardPage implements OnInit {
 
   protected onOfferSaved(offer: OfferDto): void {
     this.offer.set(offer);
+    const preview = offer.taskPreview;
+    if (preview) {
+      this.task.update((task) => task ? { ...task, ...preview } : task);
+    }
     this.step.set(2);
   }
 
   protected onTemplateApplied(task: TaskOwnerDto): void {
+    this.drafts.task = null;
     this.task.set(task);
     this.ownTask.set(false);
   }
 
   protected leaveTask(): void {
-    if (this.task()) this.step.set(1);
+    if (this.task() || !this.offer()?.draftSkillIds?.length) this.step.set(1);
     else this.ownTask.set(false);
   }
 

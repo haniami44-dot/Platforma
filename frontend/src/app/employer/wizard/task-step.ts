@@ -1,13 +1,11 @@
 ﻿import { HttpErrorResponse } from '@angular/common/http';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
 import { toUserMessage } from '../../core/api/api-error';
-import { DictionariesService } from '../../core/api/dictionaries.service';
 import { OfferManagementService } from '../../core/api/offer-management.service';
-import { FileFormat, SkillDto, TaskMaterialDto, TaskOwnerDto, TaskRequest } from '../../core/models/api.models';
+import { FileFormat, TaskMaterialDto, TaskOwnerDto, TaskRequest } from '../../core/models/api.models';
 import { formatFileSize } from '../../shared/labels';
+import { WizardDrafts } from './wizard-drafts';
 
 const ALL_FORMATS: FileFormat[] = [
   'pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpg', 'zip', 'txt',
@@ -77,6 +75,11 @@ function toLocalInput(iso: string | null): string {
 
       <fieldset class="checks">
         <legend>Dozwolone formaty plików *</legend>
+        <label class="check">
+          <input type="checkbox" name="all-formats" [checked]="allFormatsSelected()"
+            [indeterminate]="responseFormat().length > 0 && !allFormatsSelected()"
+            (change)="toggleAllFormats()" /> Zaznacz wszystkie
+        </label>
         @for (f of formats; track f) {
           <label class="check">
             <input type="checkbox" [name]="'format-' + f" [checked]="responseFormat().includes(f)" (change)="toggleFormat(f)" /> {{ f.toUpperCase() }}
@@ -85,28 +88,6 @@ function toLocalInput(iso: string | null): string {
       </fieldset>
       <p class="hint">Link i odpowiedź tekstowa są zawsze dozwolone. Kandydat może dodać maksymalnie 3 pliki, każdy do 10 MB.</p>
       @if (fieldError('responseFormat'); as e) { <em class="err">{{ e }}</em> }
-
-      <h3>Wymagane umiejętności *</h3>
-      <label class="field">
-        <select aria-label="Dodaj umiejętność" (change)="addSkill($event)">
-          <option value="">Dodaj umiejętność z listy…</option>
-          @for (group of availableGroups(); track group.name) {
-            <optgroup [label]="group.name">
-              @for (s of group.skills; track s.skillId) { <option [value]="s.skillId">{{ s.name }}</option> }
-            </optgroup>
-          }
-        </select>
-      </label>
-      @if (selectedSkills().length > 0) {
-        <ul class="pill-list" aria-label="Wybrane umiejętności">
-          @for (s of selectedSkills(); track s.skillId) {
-            <li class="pill">{{ s.name }}
-              <button type="button" (click)="removeSkill(s.skillId)" [attr.aria-label]="'Usuń umiejętność ' + s.name">×</button>
-            </li>
-          }
-        </ul>
-      }
-      @if (fieldError('skillIds'); as e) { <em class="err">{{ e }}</em> }
 
       @if (task(); as current) {
         <h3>Materiały wejściowe dla kandydata</h3>
@@ -133,6 +114,7 @@ function toLocalInput(iso: string | null): string {
         <p class="hint">Materiały wejściowe dodasz po zapisaniu zadania.</p>
       }
 
+      @if (fieldError('skillIds'); as e) { <p class="msg msg--err" role="alert">{{ e }}</p> }
       @if (formError(); as message) { <p class="msg msg--err" role="alert">{{ message }}</p> }
 
       <div class="actions">
@@ -150,14 +132,12 @@ function toLocalInput(iso: string | null): string {
     .file-link, .materials button { border: 0; background: none; padding: 0; font: inherit; color: var(--blue); cursor: pointer; }
   `,
 })
-export class TaskStep implements OnInit {
+export class TaskStep implements OnInit, OnDestroy {
+  private readonly drafts = inject(WizardDrafts);
+  private persisted = false;
   private readonly api = inject(OfferManagementService);
-  private readonly dictionaries = inject(DictionariesService);
-  protected readonly catalog = rxResource({
-    stream: () => forkJoin({ skills: this.dictionaries.skills(), categories: this.dictionaries.categories() }),
-  });
-
   readonly offerId = input.required<string>();
+  readonly draftSkillIds = input<readonly string[]>([]);
   /** Zadanie do edycji (null = nowe zadanie). */
   readonly task = input<TaskOwnerDto | null>(null);
   readonly saved = output<TaskOwnerDto>();
@@ -177,32 +157,15 @@ export class TaskStep implements OnInit {
   protected readonly deadline = signal('');
   protected readonly passThreshold = signal<number | null>(60);
   protected readonly responseFormat = signal<FileFormat[]>(['pdf']);
-  protected readonly skillIds = signal<string[]>([]);
+  protected readonly allFormatsSelected = computed(() => {
+    const selected = this.responseFormat();
+    return this.formats.every((format) => selected.includes(format));
+  });
 
   protected readonly saving = signal(false);
   protected readonly submitted = signal(false);
   protected readonly formError = signal<string | null>(null);
   protected readonly serverErrors = signal<Record<string, string[]>>({});
-
-  protected readonly selectedSkills = computed<SkillDto[]>(() => {
-    const all = this.catalog.value()?.skills ?? [];
-    const owned = this.task()?.skills ?? [];
-    return this.skillIds()
-      .map((id) => all.find((skill) => skill.skillId === id)
-        ?? owned
-          .filter((skill) => skill.skillId === id)
-          .map((skill) => ({ skillId: skill.skillId, name: skill.name, categoryId: '' }))[0])
-      .filter((skill): skill is SkillDto => !!skill);
-  });
-
-  protected readonly availableGroups = computed(() => {
-    const value = this.catalog.value();
-    if (!value) return [];
-    const taken = new Set(this.skillIds());
-    return value.categories
-      .map((c) => ({ name: c.name, skills: value.skills.filter((s) => s.categoryId === c.categoryId && !taken.has(s.skillId)) }))
-      .filter((g) => g.skills.length > 0);
-  });
 
   protected readonly errors = computed(() => {
     const e: Record<string, string> = {};
@@ -221,26 +184,53 @@ export class TaskStep implements OnInit {
       e['deadline'] = 'Termin musi być w przyszłości.';
     }
     if (this.responseFormat().length === 0) e['responseFormat'] = 'Wybierz co najmniej jeden format.';
-    if (this.skillIds().length === 0) e['skillIds'] = 'Wybierz co najmniej jedną umiejętność.';
+    if ((this.task()?.skills.length ?? this.draftSkillIds().length) === 0) {
+      e['skillIds'] = 'Wybierz co najmniej jedną umiejętność w kroku Oferta.';
+    }
     return e;
   });
 
   ngOnInit(): void {
-    const t = this.task();
-    if (!t) return;
-    this.title.set(t.title);
-    this.preliminaryDescription.set(t.preliminaryDescription);
-    this.detailedDescription.set(t.detailedDescription);
-    this.graderNote.set(t.graderNote ?? '');
-    this.timeLimitMinutes.set(t.timeLimitMinutes);
-    this.deadline.set(toLocalInput(t.deadline));
-    this.passThreshold.set(t.passThreshold);
-    this.responseFormat.set([...t.responseFormat]);
-    this.skillIds.set(t.skills.map((s) => s.skillId));
-    this.api.materials(t.taskId).subscribe({
+    const task = this.task();
+    const draft = this.drafts.task;
+    const fields = draft && draft.taskId === (task?.taskId ?? null)
+      ? draft.fields
+      : {
+          title: task?.title ?? '',
+          preliminaryDescription: task?.preliminaryDescription ?? '',
+          detailedDescription: task?.detailedDescription ?? '',
+          graderNote: task?.graderNote ?? '',
+          timeLimitMinutes: task?.timeLimitMinutes ?? null,
+          deadline: toLocalInput(task?.deadline ?? null),
+          passThreshold: task?.passThreshold ?? 60,
+          responseFormat: [...(task?.responseFormat ?? (['pdf'] as const))],
+        };
+    this.title.set(fields.title);
+    this.preliminaryDescription.set(fields.preliminaryDescription);
+    this.detailedDescription.set(fields.detailedDescription);
+    this.graderNote.set(fields.graderNote);
+    this.timeLimitMinutes.set(fields.timeLimitMinutes);
+    this.deadline.set(fields.deadline);
+    this.passThreshold.set(fields.passThreshold);
+    this.responseFormat.set(fields.responseFormat);
+    if (!task) return;
+    this.api.materials(task.taskId).subscribe({
       next: (files) => this.materials.set(files),
       error: (err: unknown) => this.materialError.set(toUserMessage(err, 'Nie udało się wczytać materiałów.')),
     });
+  }
+
+  ngOnDestroy(): void {
+    if (this.persisted) return;
+    this.drafts.task = {
+      taskId: this.task()?.taskId ?? null,
+      fields: {
+        title: this.title(), preliminaryDescription: this.preliminaryDescription(),
+        detailedDescription: this.detailedDescription(), graderNote: this.graderNote(),
+        timeLimitMinutes: this.timeLimitMinutes(), deadline: this.deadline(),
+        passThreshold: this.passThreshold(), responseFormat: this.responseFormat(),
+      },
+    };
   }
 
   protected addMaterial(event: Event): void {
@@ -301,15 +291,8 @@ export class TaskStep implements OnInit {
     this.responseFormat.update((list) => (list.includes(format) ? list.filter((f) => f !== format) : [...list, format]));
   }
 
-  protected addSkill(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const id = select.value;
-    select.value = '';
-    if (id && !this.skillIds().includes(id)) this.skillIds.update((list) => [...list, id]);
-  }
-
-  protected removeSkill(skillId: string): void {
-    this.skillIds.update((list) => list.filter((id) => id !== skillId));
+  protected toggleAllFormats(): void {
+    this.responseFormat.set(this.allFormatsSelected() ? [] : [...this.formats]);
   }
 
   protected fieldError(field: string): string | null {
@@ -333,12 +316,13 @@ export class TaskStep implements OnInit {
       deadline: this.deadline() ? new Date(this.deadline()).toISOString() : null,
       responseFormat: this.responseFormat(),
       maxFileSizeBytes: existing?.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE,
-      skillIds: this.skillIds(),
       graderNote: this.graderNote().trim() || null,
     };
     this.saving.set(true);
     (existing ? this.api.updateTask(existing.taskId, request) : this.api.createTask(this.offerId(), request)).subscribe({
       next: (task) => {
+        this.persisted = true;
+        this.drafts.task = null;
         this.saving.set(false);
         this.saved.emit(task);
       },

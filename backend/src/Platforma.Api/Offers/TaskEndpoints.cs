@@ -66,6 +66,7 @@ internal static class TaskEndpoints
             return Results.Conflict(new ApiError("TASK_ALREADY_EXISTS", "Oferta ma już zadanie."));
         }
 
+        request = request with { SkillIds = request.SkillIds ?? offer.DraftSkillIds };
         var errors = await Validate(request, database, [], cancellationToken);
         if (errors.Count > 0)
         {
@@ -76,6 +77,7 @@ internal static class TaskEndpoints
         var task = new RecruitmentTask { TaskId = Guid.NewGuid(), OfferId = offerId, CreatedAt = now };
         database.Tasks.Add(task);
         Apply(task, request, database);
+        offer.DraftSkillIds = [];
         offer.UpdatedAt = task.UpdatedAt;
         await database.SaveChangesAsync(cancellationToken);
         var saved = await LoadPreview(task.TaskId, database, cancellationToken);
@@ -105,17 +107,24 @@ internal static class TaskEndpoints
             return OfferErrors.InvalidState("Zadanie ma już aplikacje i nie można go edytować.");
         }
 
-        var keptSkillIds = await database.Tasks.AsNoTracking()
-            .Where(item => item.TaskId == taskId)
-            .SelectMany(item => item.Skills.Select(skill => skill.SkillId))
-            .ToListAsync(cancellationToken);
+        var task = await database.Tasks.Include(item => item.Skills).SingleAsync(item => item.TaskId == taskId, cancellationToken);
+        var keptSkillIds = task.Skills.Select(skill => skill.SkillId).ToArray();
+        if (request.SkillIds is null)
+        {
+            request = request with
+            {
+                SkillIds = keptSkillIds,
+                RequiredLevels = request.RequiredLevels ?? task.Skills
+                    .Where(skill => skill.RequiredLevel.HasValue)
+                    .Select(skill => new RequiredSkillLevel(skill.SkillId, skill.RequiredLevel)).ToArray()
+            };
+        }
         var errors = await Validate(request, database, keptSkillIds, cancellationToken);
         if (errors.Count > 0)
         {
             return OfferErrors.Validation(errors);
         }
 
-        var task = await database.Tasks.Include(item => item.Skills).SingleAsync(item => item.TaskId == taskId, cancellationToken);
         Apply(task, request, database);
         offer.UpdatedAt = task.UpdatedAt;
         await database.SaveChangesAsync(cancellationToken);
@@ -241,20 +250,9 @@ internal static class TaskEndpoints
         }
 
         var skillIds = (request.SkillIds ?? []).Distinct().ToArray();
-        if (skillIds.Length > 0)
+        if (await ValidateSkills(skillIds, keptSkillIds, database, cancellationToken) is { } skillError)
         {
-            var known = await database.Skills.AsNoTracking()
-                .Where(skill => skillIds.Contains(skill.SkillId))
-                .Select(skill => new { skill.SkillId, skill.IsSelectable })
-                .ToListAsync(cancellationToken);
-            if (known.Count != skillIds.Length)
-            {
-                errors["skillIds"] = ["Niektóre umiejętności nie istnieją."];
-            }
-            else if (known.Any(skill => !skill.IsSelectable && !keptSkillIds.Contains(skill.SkillId)))
-            {
-                errors["skillIds"] = ["Wybrane umiejętności nie są dostępne w katalogu."];
-            }
+            errors["skillIds"] = [skillError];
         }
 
         var levels = request.RequiredLevels ?? [];
@@ -266,6 +264,22 @@ internal static class TaskEndpoints
         }
 
         return errors;
+    }
+
+    internal static async Task<string?> ValidateSkills(
+        Guid[] skillIds, IReadOnlyCollection<Guid> keptSkillIds, PlatformaDbContext database,
+        CancellationToken cancellationToken)
+    {
+        if (skillIds.Length == 0) return null;
+
+        var known = await database.Skills.AsNoTracking()
+            .Where(skill => skillIds.Contains(skill.SkillId))
+            .Select(skill => new { skill.SkillId, skill.IsSelectable })
+            .ToListAsync(cancellationToken);
+        if (known.Count != skillIds.Length) return "Niektóre umiejętności nie istnieją.";
+        return known.Any(skill => !skill.IsSelectable && !keptSkillIds.Contains(skill.SkillId))
+            ? "Wybrane umiejętności nie są dostępne w katalogu."
+            : null;
     }
 
     private static void Apply(RecruitmentTask task, TaskRequest request, PlatformaDbContext database)

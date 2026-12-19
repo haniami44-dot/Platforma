@@ -154,12 +154,21 @@ internal static class OfferEndpoints
         }
 
         var errors = await Validate(request, database, cancellationToken);
+        var skillIds = request.SkillIds?.Distinct().ToArray() ?? [];
+        if (await TaskEndpoints.ValidateSkills(skillIds, [], database, cancellationToken) is { } skillError)
+        {
+            errors["skillIds"] = [skillError];
+        }
         if (errors.Count > 0)
         {
             return OfferErrors.Validation(errors);
         }
 
-        var offer = new Offer { OfferId = Guid.NewGuid(), EmployerId = employerId.Value, CreatedAt = DateTime.UtcNow };
+        var offer = new Offer
+        {
+            OfferId = Guid.NewGuid(), EmployerId = employerId.Value,
+            CreatedAt = DateTime.UtcNow, DraftSkillIds = skillIds
+        };
         Apply(offer, request);
         database.Offers.Add(offer);
         await database.SaveChangesAsync(cancellationToken);
@@ -194,6 +203,45 @@ internal static class OfferEndpoints
             limit < await OfferQueries.ApplicationCount(offerId, database, cancellationToken))
         {
             return OfferErrors.InvalidState("Limit nie może być niższy niż liczba złożonych aplikacji.");
+        }
+
+        if (request.SkillIds is { } requestedSkills)
+        {
+            if (offer.Status != Offer.Draft ||
+                await OfferQueries.ApplicationCount(offerId, database, cancellationToken) > 0)
+            {
+                return OfferErrors.InvalidState("Umiejętności można zmieniać tylko w szkicu bez zgłoszeń.");
+            }
+
+            var task = await database.Tasks.Include(item => item.Skills).Include(item => item.Criteria)
+                .AsSplitQuery().SingleOrDefaultAsync(item => item.OfferId == offerId, cancellationToken);
+            var selected = requestedSkills.Distinct().ToArray();
+            var previous = task?.Skills.Select(item => item.SkillId).ToArray() ?? offer.DraftSkillIds;
+            if (await TaskEndpoints.ValidateSkills(selected, previous, database, cancellationToken) is { } skillError)
+            {
+                return OfferErrors.Validation(new() { ["skillIds"] = [skillError] });
+            }
+
+            if (task is null)
+            {
+                offer.DraftSkillIds = selected;
+            }
+            else if (!selected.ToHashSet().SetEquals(previous))
+            {
+                database.RemoveRange(task.Skills.Where(item => !selected.Contains(item.SkillId)).ToArray());
+                database.AddRange(selected.Except(previous).Select(skillId => new TaskSkill
+                {
+                    TaskId = task.TaskId, SkillId = skillId
+                }));
+                foreach (var criterion in task.Criteria)
+                {
+                    if (criterion.SkillId is { } linkedSkillId && !selected.Contains(linkedSkillId))
+                    {
+                        criterion.SkillId = null;
+                    }
+                }
+                task.UpdatedAt = DateTime.UtcNow;
+            }
         }
 
         Apply(offer, request);
@@ -368,4 +416,4 @@ internal sealed record OfferFilters(
 
 internal sealed record OfferRequest(
     string? Title, string? Description, string? Position, string? City, string? WorkMode, string? WorkDimension,
-    int? ApplicationLimit, Guid? CategoryId);
+    int? ApplicationLimit, Guid? CategoryId, Guid[]? SkillIds = null);

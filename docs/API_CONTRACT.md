@@ -372,6 +372,9 @@ sekcji „Twoje zadania" w panelu. Parametry: `status` (opcjonalnie),
 
 Tworzy ofertę w statusie `Draft`. Tylko zatwierdzony pracodawca.
 Limit zgłoszeń (`applicationLimit`) jest polem oferty.
+Opcjonalne `skillIds` zapisuje wybór przed utworzeniem zadania. Odpowiedź
+zawiera wtedy `draftSkillIds`; po utworzeniu zadania wybór jest dostępny
+w `taskPreview.skills`.
 
 **Request**
 
@@ -396,6 +399,8 @@ Limit zgłoszeń (`applicationLimit`) jest polem oferty.
 
 Aktualizuje własną ofertę (te same pola co `POST`). Po pojawieniu się
 aplikacji zmiany wpływające na warunki zadania powinny być ograniczone.
+`skillIds` zastępuje wymagane umiejętności w szkicu bez zgłoszeń.
+Usunięcie umiejętności odłącza ją od kryteriów, zachowując ich treść.
 
 ### `DELETE /api/offers/{offerId}`
 
@@ -429,7 +434,8 @@ umiejętności i rubrykę. Nie zwraca szczegółowej treści zadania.
 
 ### `POST /api/offers/{offerId}/task`
 
-Tworzy zadanie dla oferty, która jeszcze go nie ma.
+Tworzy zadanie dla oferty, która jeszcze go nie ma. Jeśli pominięto
+`skillIds`, zadanie przejmuje umiejętności zapisane w szkicu oferty.
 
 **Request**
 
@@ -470,6 +476,7 @@ ten endpoint (poza odpowiedzią dla właściciela-pracodawcy).
 ### `PUT /api/tasks/{taskId}`
 
 Aktualizuje zadanie należące do pracodawcy (te same pola co `POST`).
+Pominięcie `skillIds` zachowuje dotychczasowe umiejętności zadania.
 Edycja po opublikowaniu jest zablokowana, jeśli istnieją aplikacje
 (`409 INVALID_APPLICATION_STATE`).
 
@@ -494,6 +501,7 @@ Tylko zalogowany pracodawca. Zwraca `{ templates, languages }`.
 Dla szablonu językowego `languageSkillId` jest wymagane i musi być
 umiejętnością z katalogu języków. Wtedy kryteria językowe dostają ten
 `SkillId`. Gdy oferta ma już zadanie: `409 TASK_ALREADY_EXISTS`.
+Po utworzeniu zadania lista obejmuje umiejętności ze szkicu i z szablonu.
 **201** ma ten sam kształt co utworzenie zadania.
 
 ### Materiały wejściowe

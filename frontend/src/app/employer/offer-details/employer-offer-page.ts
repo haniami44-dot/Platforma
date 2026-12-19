@@ -85,17 +85,26 @@ import { StateMessage } from '../../shared/state-message';
             <button type="button" class="btn" disabled title="Edycja opublikowanych ofert pojawi się później">Edytuj ofertę</button>
           }
           @if (pending()) {
-            <p class="confirm">{{ pending() === 'close' ? 'Zamknąć ofertę? Nowe zgłoszenia nie będą przyjmowane.' : 'Usunąć ofertę? Tej operacji nie można cofnąć.' }}</p>
-            <button type="button" class="btn btn--primary" [disabled]="busy()" (click)="confirmAction(o.offerId)">{{ busy() ? 'Zapisywanie…' : 'Tak' }}</button>
+            @if (pending() === 'delete') {
+              <p class="confirm">Oferta „{{ o.title }}” {{ o.taskPreview ? 'i jej zadanie zostaną trwale usunięte.' : 'zostanie trwale usunięta.' }}</p>
+              <button type="button" class="btn delete-action" [disabled]="busy()" (click)="confirmAction(o.offerId)">
+                {{ busy() ? 'Usuwanie…' : 'Potwierdź trwałe usunięcie' }}
+              </button>
+            } @else {
+              <p class="confirm">Po zamknięciu oferty kandydaci nie będą mogli się zgłaszać.</p>
+              <button type="button" class="btn btn--primary" [disabled]="busy()" (click)="confirmAction(o.offerId)">
+                {{ busy() ? 'Zamykanie…' : 'Potwierdź zamknięcie' }}
+              </button>
+            }
             <button type="button" class="btn" [disabled]="busy()" (click)="pending.set(null)">Anuluj</button>
           } @else {
             @if (o.status === 'Open') {
               <button type="button" class="btn" (click)="pending.set('close')">Zamknij ofertę</button>
             }
             @if (o.applicationsCount === 0) {
-              <button type="button" class="btn" (click)="pending.set('delete')">Usuń ofertę</button>
+              <button type="button" class="btn delete-action" (click)="pending.set('delete')">Usuń trwale</button>
             } @else {
-              <p class="hint">Oferta ma zgłoszenia. Możesz ją zamknąć, ale nie usunąć.</p>
+              <p class="hint">Trwałe usunięcie jest dostępne dla ofert bez zgłoszeń.</p>
             }
           }
         </div>
@@ -114,8 +123,9 @@ import { StateMessage } from '../../shared/state-message';
     .facts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px 0; padding: 0; list-style: none; font-size: 13px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
     .actions .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
-    .confirm, .hint { margin: 0; font-size: 13px; }
+    .confirm, .hint { flex-basis: 100%; margin: 0; font-size: 13px; }
     .hint { color: var(--muted); }
+    .delete-action { color: #9b1c1c; border-color: #9b1c1c; }
     .action-error { margin: 8px 0 0; color: #9b1c1c; font-size: 13px; }
   `,
 })
@@ -147,7 +157,7 @@ export class EmployerOfferPage {
 
   protected confirmAction(offerId: string): void {
     const pending = this.pending();
-    if (!pending) return;
+    if (!pending || this.busy()) return;
     this.busy.set(true);
     this.actionError.set('');
     const failed = (error: unknown) => {

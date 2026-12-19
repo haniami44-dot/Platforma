@@ -41,6 +41,7 @@ internal static class OfferResponses
             offer.CreatedAt,
             Employer = new { offer.Employer.CompanyName, row.HasLogo },
             Category = offer.Category is null ? null : new { offer.Category.CategoryId, offer.Category.Name },
+            offer.DraftSkillIds,
             TaskPreview = offer.Task is null ? null : Preview(offer.Task)
         };
     }

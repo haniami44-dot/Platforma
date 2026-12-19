@@ -611,6 +611,10 @@ namespace Platforma.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.PrimitiveCollection<Guid[]>("DraftSkillIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
                     b.Property<Guid>("EmployerId")
                         .HasColumnType("uuid");
 

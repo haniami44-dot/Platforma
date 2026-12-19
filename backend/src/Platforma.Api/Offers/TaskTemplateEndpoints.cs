@@ -106,7 +106,7 @@ internal static class TaskTemplateEndpoints
         }
 
         var criteria = TaskTemplateCatalog.Criteria(template);
-        var skillIds = TaskTemplateCatalog.SkillIds(template).ToList();
+        var skillIds = TaskTemplateCatalog.SkillIds(template).Concat(offer.DraftSkillIds).Distinct().ToList();
         Guid? languageId = null;
         if (template.ChoosesLanguage)
         {
@@ -147,6 +147,7 @@ internal static class TaskTemplateEndpoints
             null, template.ResponseFormat, RecruitmentTask.DefaultMaxFileSize, skillIds.Distinct().ToArray(), [],
             template.GraderNote);
         TaskCopy.Apply(task, taskRequest, database);
+        offer.DraftSkillIds = [];
 
         database.AddRange(criteria.Select(item =>
         {

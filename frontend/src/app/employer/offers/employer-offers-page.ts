@@ -51,6 +51,9 @@ type StatusFilter = '' | OfferStatus;
     }
 
     <h2 class="sr">Moje oferty</h2>
+    @if (actionSuccess(); as message) {
+      <p class="action-success" role="status">{{ message }}</p>
+    }
     <div class="tabs" role="group" aria-label="Filtr statusu oferty">
       @for (tab of tabs; track tab.value) {
         <button type="button" class="tab" [class.tab--active]="status() === tab.value"
@@ -108,17 +111,26 @@ type StatusFilter = '' | OfferStatus;
                   <button type="button" class="btn" disabled title="Edycja opublikowanych ofert pojawi się później">Edytuj</button>
                 }
                 @if (pending()?.offerId === o.offerId) {
-                  <p class="confirm">{{ pending()!.action === 'close' ? 'Zamknąć ofertę? Nowe zgłoszenia nie będą przyjmowane.' : 'Usunąć ofertę? Tej operacji nie można cofnąć.' }}</p>
-                  <button type="button" class="btn btn--primary" [disabled]="busy()" (click)="confirmAction()">{{ busy() ? 'Zapisywanie…' : 'Tak' }}</button>
+                  @if (pending()!.action === 'delete') {
+                    <p class="confirm">Oferta „{{ o.title }}” {{ o.task ? 'i jej zadanie zostaną trwale usunięte.' : 'zostanie trwale usunięta.' }}</p>
+                    <button type="button" class="btn delete-action" [disabled]="busy()" (click)="confirmAction()">
+                      {{ busy() ? 'Usuwanie…' : 'Potwierdź trwałe usunięcie' }}
+                    </button>
+                  } @else {
+                    <p class="confirm">Po zamknięciu oferty kandydaci nie będą mogli się zgłaszać.</p>
+                    <button type="button" class="btn btn--primary" [disabled]="busy()" (click)="confirmAction()">
+                      {{ busy() ? 'Zamykanie…' : 'Potwierdź zamknięcie' }}
+                    </button>
+                  }
                   <button type="button" class="btn" [disabled]="busy()" (click)="pending.set(null)">Anuluj</button>
                 } @else {
                   @if (o.status === 'Open') {
-                    <button type="button" class="btn" (click)="ask(o.offerId, 'close')">Zamknij ofertę</button>
+                    <button type="button" class="btn" [disabled]="busy()" (click)="ask(o.offerId, 'close')">Zamknij ofertę</button>
                   }
                   @if (o.applicationsCount === 0) {
-                    <button type="button" class="btn" (click)="ask(o.offerId, 'delete')">Usuń ofertę</button>
+                    <button type="button" class="btn delete-action" [disabled]="busy()" (click)="ask(o.offerId, 'delete')">Usuń trwale</button>
                   } @else {
-                    <p class="hint">Oferta ma zgłoszenia. Możesz ją zamknąć, ale nie usunąć.</p>
+                    <p class="hint">Trwałe usunięcie jest dostępne dla ofert bez zgłoszeń.</p>
                   }
                 }
               </div>
@@ -163,9 +175,11 @@ type StatusFilter = '' | OfferStatus;
     .actions { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
     .actions .btn { padding: 6px 16px; font-size: 13px; }
     .actions .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
-    .confirm, .hint { margin: 0; font-size: 13px; }
+    .confirm, .hint { flex-basis: 100%; margin: 0; font-size: 13px; }
     .hint { color: var(--muted); }
+    .delete-action { color: #9b1c1c; border-color: #9b1c1c; }
     .action-error { margin: 0; color: #9b1c1c; font-size: 13px; }
+    .action-success { margin: 0 0 12px; color: #166534; font-size: 14px; }
     @media (max-width: 560px) { .head { flex-direction: column; align-items: flex-start; } }
   `,
 })
@@ -180,6 +194,7 @@ export class EmployerOffersPage {
   protected readonly resetError = signal('');
   protected readonly actionError = signal('');
   protected readonly actionMessage = signal('');
+  protected readonly actionSuccess = signal('');
 
   protected readonly tabs: { value: StatusFilter; label: string }[] = [
     { value: '', label: 'Wszystkie' },
@@ -215,17 +230,19 @@ export class EmployerOffersPage {
 
   protected ask(offerId: string, action: 'close' | 'delete'): void {
     this.actionError.set('');
+    this.actionSuccess.set('');
     this.pending.set({ offerId, action });
   }
 
   protected confirmAction(): void {
     const pending = this.pending();
-    if (!pending) return;
+    if (!pending || this.busy()) return;
     this.busy.set(true);
     this.actionError.set('');
     const done = () => {
       this.pending.set(null);
       this.busy.set(false);
+      this.actionSuccess.set(pending.action === 'delete' ? 'Oferta została trwale usunięta.' : 'Oferta została zamknięta.');
       this.offers.reload();
     };
     const failed = (error: unknown) => {

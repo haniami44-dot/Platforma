@@ -22,6 +22,7 @@ internal sealed class Offer
     public int? ApplicationLimit { get; set; }
     public Guid? CategoryId { get; set; }
     public Category? Category { get; set; }
+    public Guid[] DraftSkillIds { get; set; } = [];
     public RecruitmentTask? Task { get; set; }
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; set; }
@@ -86,7 +87,7 @@ internal sealed class RubricCriterion
     public int Weight { get; init; }
     public int SortOrder { get; init; }
     /// <summary>Null: kryterium liczy się tylko do wyniku ogólnego. Ustawione: dokładnie jeden skill zadania.</summary>
-    public Guid? SkillId { get; init; }
+    public Guid? SkillId { get; set; }
     public List<CriterionLevel> Levels { get; init; } = [];
 }
 

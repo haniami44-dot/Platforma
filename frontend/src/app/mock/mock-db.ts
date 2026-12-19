@@ -401,6 +401,9 @@ function validateOffer(b: Partial<OfferRequest> | null): Record<string, string[]
   const limit = b?.applicationLimit;
   if (limit != null && !(Number.isInteger(limit) && limit > 0)) d['applicationLimit'] = ['Limit musi być dodatnią liczbą całkowitą.'];
   if (b?.categoryId && !MOCK_CATEGORIES.some((c) => c.categoryId === b.categoryId)) d['categoryId'] = ['Nieznana kategoria.'];
+  if (b?.skillIds && b.skillIds.some((id) => !MOCK_SKILLS.some((skill) => skill.skillId === id))) {
+    d['skillIds'] = ['Niektóre umiejętności nie istnieją.'];
+  }
   return d;
 }
 
@@ -478,12 +481,15 @@ function taskFromRequest(taskId: string, body: TaskRequest, rubric: RubricCriter
     maxFileSizeBytes: body.maxFileSizeBytes,
     maxFiles: 3,
     passThreshold: body.passThreshold,
-    skills: body.skillIds.map((id) => {
-      const s = MOCK_SKILLS.find((x) => x.skillId === id)!;
-      return { skillId: s.skillId, name: s.name };
-    }),
+    skills: skillSummaries(body.skillIds ?? []),
     rubricPreview: rubric,
   };
+}
+
+function skillSummaries(ids: string[]): TaskPreviewDto['skills'] {
+  const selected = new Set(ids);
+  return MOCK_SKILLS.filter((skill) => selected.has(skill.skillId))
+    .map(({ skillId, name }) => ({ skillId, name }));
 }
 
 const requireApproved = (state: MockState, approved: boolean): MockResult | null =>
@@ -518,6 +524,7 @@ export function createOffer(body: Partial<OfferRequest> | null, approved = true)
     createdAt: new Date().toISOString(),
     employer: { companyName: state.employer!.companyName },
     category: category ? { categoryId: category.categoryId, name: category.name } : null,
+    draftSkillIds: b.skillIds ?? [],
     taskPreview: null,
   };
   ownOffers(state).push(offer);
@@ -546,6 +553,16 @@ export function updateOffer(offerId: string, body: Partial<OfferRequest> | null)
     applicationLimit: b.applicationLimit ?? null,
     category: category ? { categoryId: category.categoryId, name: category.name } : null,
   });
+  const selectedSkills = b.skillIds;
+  if (selectedSkills) {
+    if (offer.taskPreview) {
+      offer.taskPreview.skills = skillSummaries(selectedSkills);
+      offer.taskPreview.rubricPreview = offer.taskPreview.rubricPreview.map((criterion) =>
+        criterion.skillId && !selectedSkills.includes(criterion.skillId) ? { ...criterion, skillId: null } : criterion);
+    } else {
+      offer.draftSkillIds = selectedSkills;
+    }
+  }
   save(state);
   return ok(offer);
 }
@@ -556,12 +573,14 @@ export function createTask(offerId: string, body: Partial<TaskRequest> | null): 
   const offer = state.employer ? ownOffers(state).find((o) => o.offerId === offerId) : undefined;
   if (!offer) return fail(404, 'NOT_FOUND', 'Oferta nie istnieje.');
   if (offer.taskPreview) return fail(409, 'TASK_ALREADY_EXISTS', 'Ta oferta ma już zadanie.');
-  const details = validateTask(body);
+  const request = body && { ...body, skillIds: body.skillIds ?? offer.draftSkillIds };
+  const details = validateTask(request);
   if (Object.keys(details).length > 0) return fail(400, 'VALIDATION_ERROR', 'Niepoprawne dane.', details);
 
-  const b = body as TaskRequest;
+  const b = request as TaskRequest;
   const taskId = uid();
   offer.taskPreview = taskFromRequest(taskId, b, []);
+  offer.draftSkillIds = [];
   state.taskDetails[taskId] = b.detailedDescription.trim();
   save(state);
   return ok(toOwnerTask(state, offer.taskPreview), 201);
@@ -580,10 +599,11 @@ export function updateTask(taskId: string, body: Partial<TaskRequest> | null): M
   const found = state.employer ? findTask(state, taskId) : undefined;
   if (!found) return fail(404, 'NOT_FOUND', 'Zadanie nie istnieje.');
   if (found.offer.status !== 'Draft') return fail(409, 'INVALID_APPLICATION_STATE', 'Zadania opublikowanej oferty nie można edytować.');
-  const details = validateTask(body);
+  const request = body && { ...body, skillIds: body.skillIds ?? found.task.skills.map((skill) => skill.skillId) };
+  const details = validateTask(request);
   if (Object.keys(details).length > 0) return fail(400, 'VALIDATION_ERROR', 'Niepoprawne dane.', details);
 
-  const b = body as TaskRequest;
+  const b = request as TaskRequest;
   found.offer.taskPreview = taskFromRequest(taskId, b, found.task.rubricPreview);
   state.taskDetails[taskId] = b.detailedDescription.trim();
   save(state);

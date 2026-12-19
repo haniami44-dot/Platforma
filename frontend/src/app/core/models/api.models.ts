@@ -105,6 +105,7 @@ export interface OfferRequest {
   workDimension: WorkDimension;
   applicationLimit: number | null;
   categoryId: string | null;
+  skillIds?: string[];
 }
 
 /** POST /api/offers/{offerId}/task, PUT /api/tasks/{taskId}. */
@@ -117,7 +118,7 @@ export interface TaskRequest {
   deadline: string | null;
   responseFormat: FileFormat[];
   maxFileSizeBytes: number;
-  skillIds: string[];
+  skillIds?: string[];
   /** Klucz oceny. Puste lub brak oznacza, że pracodawca go nie podał. Kandydat go nie dostaje. */
   graderNote?: string | null;
 }
@@ -327,6 +328,7 @@ export interface OfferDto {
   createdAt: string;
   employer: { companyName: string; hasLogo?: boolean };
   category: { categoryId: string; name: string } | null;
+  draftSkillIds?: string[];
   taskPreview: TaskPreviewDto | null;
 }
 
